@@ -16,9 +16,11 @@ from .const import CONF_BG_FOLDER, DOMAIN, IMAGE_EXTENSIONS, PHOTO_URL, STATIC_U
 
 WWW_DIR = Path(__file__).parent / "www"
 DISABLED_PAGE = (
-    "<!doctype html><meta charset='utf-8'><title>Rundown</title>"
+    # Checks back every minute: a screen that reloaded while Home Assistant
+    # was still starting comes back on its own once the integration loads.
+    "<!doctype html><meta charset='utf-8'><meta http-equiv='refresh' content='60'><title>Rundown</title>"
     "<body style='margin:0;height:100vh;display:flex;align-items:center;justify-content:center;"
-    "background:#080909;color:#9199a6;font:14px sans-serif'>View Assist Rundown Tweaks is disabled.</body>"
+    "background:#080909;color:#9199a6;font:14px sans-serif'>View Assist Rundown Tweaks is not running. This page checks again every minute.</body>"
 )
 
 

@@ -17,6 +17,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 
@@ -36,6 +37,7 @@ from .const import (
     DOMAIN,
     SERVICE_INSTALL_VA_ASSETS,
     SERVICE_REMOVE_VA_ASSETS,
+    SIGNAL_OPTIONS_UPDATED,
 )
 from .frontend import (
     async_remove_lovelace_resources,
@@ -50,7 +52,7 @@ from .pairing import (
     async_remove_pair_panel,
     async_setup_pairing,
 )
-from .rundown_config import merged_options
+from .rundown_config import clean_options, merged_options
 from .view_assist import (
     ViewAssistNotReady,
     async_remove_view_assist,
@@ -142,6 +144,9 @@ async def _async_sync_view_assist_quietly(hass: HomeAssistant, entry: ConfigEntr
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up (or resume, after being disabled) View Assist Rundown Tweaks."""
+    if (cleaned := clean_options(entry.options)) != dict(entry.options):
+        _LOGGER.info("Removing obsolete Rundown options and unused credentials")
+        hass.config_entries.async_update_entry(entry, options=cleaned)
     await async_sync_lovelace_resources(hass, entry.options)
     await async_sync_panel(hass, entry.options)
     await async_register_pair_panel(hass)
@@ -165,6 +170,8 @@ async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> Non
     current = dict(entry.options)
     changed = {k for k in previous.keys() | current.keys() if previous.get(k) != current.get(k)}
     hass.data[DATA_LAST_OPTIONS][entry.entry_id] = current
+    # Open pages reload straight away instead of on their next poll.
+    async_dispatcher_send(hass, SIGNAL_OPTIONS_UPDATED)
 
     if changed & FRONTEND_KEYS:
         await async_sync_lovelace_resources(hass, current)

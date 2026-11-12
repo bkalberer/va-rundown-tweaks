@@ -2,15 +2,35 @@
 
 from __future__ import annotations
 
+import hashlib
+from pathlib import Path
 from typing import Any, Final
 
 DOMAIN: Final = "va_rundown_tweaks"
 TITLE: Final = "View Assist Rundown Tweaks"
 VA_DOMAIN: Final = "view_assist"
 
-# Bump whenever anything under www/ changes so Lovelace resources and the
-# panel iframe URL are cache-busted.
-FRONTEND_VERSION: Final = "0.3.0"
+INTEGRATION_VERSION: Final = "0.4.0"
+
+
+def _www_version() -> str:
+    """The release plus a hash of www/, so every frontend change busts caches.
+
+    Computed once at import (Home Assistant imports integrations in an
+    executor, so the file reads don't block the event loop). Lovelace
+    resources, the panel iframe URL and the View Assist view stamps all use
+    it, so nobody has to remember to bump a version by hand.
+    """
+    digest = hashlib.sha1()
+    www = Path(__file__).parent / "www"
+    for path in sorted(www.iterdir()) if www.is_dir() else []:
+        if path.is_file():
+            digest.update(path.name.encode())
+            digest.update(path.read_bytes())
+    return f"{INTEGRATION_VERSION}-{digest.hexdigest()[:8]}"
+
+
+FRONTEND_VERSION: Final = _www_version()
 
 STATIC_URL: Final = f"/{DOMAIN}/static"
 PHOTO_URL: Final = f"/api/{DOMAIN}/photo"
@@ -85,6 +105,8 @@ CONF_ESV_KEY = "esv_key"
 # Now playing
 CONF_LASTFM_KEY = "lastfm_key"
 CONF_LASTFM_USER = "lastfm_user"
+CONF_NOWPLAYING_SOURCE = "nowplaying_source"
+CONF_NOWPLAYING_ENTITIES = "nowplaying_entities"
 
 # Tasks
 CONF_TODO_SOURCE = "todo_source"
@@ -140,6 +162,7 @@ TODO_SOURCES = ["none", "home_assistant", "microsoft"]
 SIDEBAR_MODES = ["off", "clock_view", "all_views"]
 SIDEBAR_POSITIONS = ["right", "left"]
 CLOCK_BACKGROUNDS = ["view_assist", "sky"]
+NOWPLAYING_SOURCES = ["lastfm", "music_assistant"]
 
 WIDGETS = [
     "logo",
@@ -242,6 +265,8 @@ DEFAULTS: dict[str, Any] = {
     CONF_ESV_KEY: "",
     CONF_LASTFM_KEY: "",
     CONF_LASTFM_USER: "",
+    CONF_NOWPLAYING_SOURCE: "lastfm",
+    CONF_NOWPLAYING_ENTITIES: [],
     CONF_TODO_SOURCE: "none",
     CONF_TODO_ENTITIES: [],
     CONF_TODO_FILTER: "",
@@ -312,6 +337,12 @@ WS_SAVE_LAYOUT: Final = f"{DOMAIN}/save_layout"
 WS_SAVE_TODO_TOKEN: Final = f"{DOMAIN}/save_todo_token"
 WS_FETCH: Final = f"{DOMAIN}/fetch"
 WS_WMATA: Final = f"{DOMAIN}/wmata"
+WS_ESV: Final = f"{DOMAIN}/esv"
+WS_LASTFM: Final = f"{DOMAIN}/lastfm"
+WS_SUBSCRIBE_CONFIG: Final = f"{DOMAIN}/subscribe_config"
+
+# Sent to open pages when the options change (see __init__.py).
+SIGNAL_OPTIONS_UPDATED: Final = f"{DOMAIN}_options_updated"
 
 SERVICE_INSTALL_VA_ASSETS: Final = "install_view_assist_assets"
 SERVICE_REMOVE_VA_ASSETS: Final = "remove_view_assist_assets"

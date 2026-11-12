@@ -15,6 +15,7 @@ from uuid import uuid4
 import voluptuous as vol
 
 from homeassistant.components import websocket_api
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import EVENT_CALL_SERVICE
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
@@ -34,6 +35,10 @@ SIGNAL_ANNOUNCEMENT = f"{DOMAIN}_announcement"
 # An automation that says the same words through both Chime TTS and a
 # satellite is one announcement with more speakers, not two.
 MERGE_SECONDS = 30
+
+
+def _is_loaded(hass: HomeAssistant) -> bool:
+    return any(e.state is ConfigEntryState.LOADED for e in hass.config_entries.async_entries(DOMAIN))
 
 
 def _speakers(hass: HomeAssistant, service_data: dict[str, Any]) -> set[str]:
@@ -68,6 +73,8 @@ def async_setup_announcements(hass: HomeAssistant) -> None:
     def _on_service_call(event: Event) -> None:
         if (event.data["domain"], event.data["service"]) not in ANNOUNCING_SERVICES:
             return
+        if not _is_loaded(hass):
+            return  # disabled: nothing of the integration keeps running
         data = event.data.get("service_data") or {}
         message = str(data.get("message") or "").strip()
         if not message:
@@ -99,6 +106,9 @@ def ws_subscribe_announcements(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """Send this screen every announcement from now on."""
+    if not _is_loaded(hass):
+        connection.send_error(msg["id"], "not_loaded", "View Assist Rundown Tweaks is not set up")
+        return
 
     @callback
     def _forward(announcement: dict[str, Any]) -> None:

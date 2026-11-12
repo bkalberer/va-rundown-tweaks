@@ -52,6 +52,8 @@ from .const import (
     CONF_MS_CLIENT_SECRET,
     CONF_MS_LIST_NAME,
     CONF_MS_REFRESH_TOKEN,
+    CONF_NOWPLAYING_ENTITIES,
+    CONF_NOWPLAYING_SOURCE,
     CONF_TEXT_SCALE,
     CONF_TEXT_SHADOW,
     CONF_THERMOSTAT_ENTITY,
@@ -125,6 +127,26 @@ def merged_options(options: Mapping[str, Any]) -> dict[str, Any]:
     # The broadcast weather style option became the IntelliStar theme.
     if out.pop(LEGACY_BROADCAST_STYLE, False) and not options.get(CONF_THEME):
         out[CONF_THEME] = "intellistar"
+    return out
+
+
+# Options older releases stored that nothing reads any more.
+OBSOLETE_KEYS = frozenset({"broadcast_entity", LEGACY_BROADCAST_STYLE})
+# Credentials that only mean something while their source is selected.
+MICROSOFT_SECRETS = (CONF_MS_CLIENT_SECRET, CONF_MS_REFRESH_TOKEN)
+
+
+def clean_options(options: Mapping[str, Any]) -> dict[str, Any]:
+    """Drop obsolete options and credentials for a source that is off.
+
+    Unknown keys other than the obsolete ones are kept, so a downgrade or a
+    newer option this release doesn't know about is never lost.
+    """
+    out = {k: copy.deepcopy(v) for k, v in options.items() if k not in OBSOLETE_KEYS}
+    if out.get(CONF_TODO_SOURCE, DEFAULTS[CONF_TODO_SOURCE]) != "microsoft":
+        for key in MICROSOFT_SECRETS:
+            if out.get(key):
+                out[key] = ""
     return out
 
 
@@ -297,7 +319,9 @@ def build_page_config(
         "loadFonts": bool(o[CONF_LOAD_FONTS]),
         # Weather
         "weatherSource": o[CONF_WEATHER_SOURCE],
-        "weatherKey": o[CONF_WEATHER_KEY],
+        # Keys are only sent for a source that is selected; Pirate Weather
+        # is still called from the browser.
+        "weatherKey": o[CONF_WEATHER_KEY] if o[CONF_WEATHER_SOURCE] == "pirateweather" else "",
         "weatherEntity": o[CONF_WEATHER_ENTITY],
         "lat": float(lat if lat is not None else (default_lat or 0.0)),
         "lon": float(lon if lon is not None else (default_lon or 0.0)),
@@ -312,7 +336,10 @@ def build_page_config(
         "tickerHeight": o[CONF_TICKER_HEIGHT],
         "corsProxyFallback": proxy_fallback,
         # Transit
-        "wmataKey": o[CONF_WMATA_KEY],
+        # WMATA, ESV and Last.fm are fetched by Home Assistant, so their
+        # keys never reach the browser; the page only learns they are set.
+        "wmataKey": "",
+        "wmataConfigured": bool(str(o[CONF_WMATA_KEY] or "").strip()),
         "stations": split_csv(o[CONF_WMATA_STATIONS]),
         # Calendar. The ICS URL usually embeds a private token, so it is
         # only handed to the browser when public CORS proxies are allowed;
@@ -320,11 +347,15 @@ def build_page_config(
         "icsConfigured": bool(fetch_url_for_source(o, "ics")),
         "icsUrl": normalize_url(o[CONF_ICS_URL]) if proxy_fallback else "",
         "outlookUrl": o[CONF_GRAPH_URL],
-        "outlookToken": o[CONF_GRAPH_TOKEN],
+        "outlookToken": o[CONF_GRAPH_TOKEN] if o[CONF_GRAPH_URL] else "",
         # Scripture / music
-        "esvKey": o[CONF_ESV_KEY],
-        "lfmKey": o[CONF_LASTFM_KEY],
-        "lfmUser": o[CONF_LASTFM_USER],
+        "esvKey": "",
+        "esvConfigured": bool(str(o[CONF_ESV_KEY] or "").strip()),
+        "lfmKey": "",
+        "lfmUser": "",
+        "lfmConfigured": bool(str(o[CONF_LASTFM_KEY] or "").strip() and str(o[CONF_LASTFM_USER] or "").strip()),
+        "nowPlayingSource": o[CONF_NOWPLAYING_SOURCE],
+        "nowPlayingEntities": list(o[CONF_NOWPLAYING_ENTITIES] or []),
         # Tasks
         "todoSource": o[CONF_TODO_SOURCE],
         "todoEntities": list(o[CONF_TODO_ENTITIES] or []),
@@ -332,10 +363,7 @@ def build_page_config(
         "todoOverdueDays": int(o[CONF_TODO_OVERDUE_DAYS]),
         "todoFutureDays": int(o[CONF_TODO_FUTURE_DAYS]),
         "todoShowUndated": bool(o[CONF_TODO_SHOW_UNDATED]),
-        "todoClientId": o[CONF_MS_CLIENT_ID],
-        "todoClientSecret": o[CONF_MS_CLIENT_SECRET],
-        "todoRefreshToken": o[CONF_MS_REFRESH_TOKEN],
-        "todoListName": o[CONF_MS_LIST_NAME],
+        **_microsoft_todo(o),
         # HA alerts / readouts
         "haFrontDoorEntity": o[CONF_DOOR_ENTITY],
         "haFrontDoorOperatorEntity": o[CONF_DOOR_OPERATOR_ENTITY],
@@ -367,9 +395,22 @@ def build_page_config(
     return cfg
 
 
+def _microsoft_todo(o: Mapping[str, Any]) -> dict[str, str]:
+    """Microsoft To Do credentials, only while it is the task source."""
+    on = o[CONF_TODO_SOURCE] == "microsoft"
+    return {
+        "todoClientId": o[CONF_MS_CLIENT_ID] if on else "",
+        "todoClientSecret": o[CONF_MS_CLIENT_SECRET] if on else "",
+        "todoRefreshToken": o[CONF_MS_REFRESH_TOKEN] if on else "",
+        "todoListName": o[CONF_MS_LIST_NAME],
+    }
+
+
 def config_hash(cfg: Mapping[str, Any]) -> str:
     """Short stable hash the page polls to notice option changes."""
-    payload = {k: v for k, v in cfg.items() if k not in ("configHash", "isAdmin")}
+    # The Microsoft refresh token rotates on its own; that is not a change
+    # every screen needs to reload for.
+    payload = {k: v for k, v in cfg.items() if k not in ("configHash", "isAdmin", "todoRefreshToken")}
     return hashlib.sha1(
         json.dumps(payload, sort_keys=True, default=str).encode()
     ).hexdigest()[:12]

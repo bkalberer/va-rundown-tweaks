@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping
+import copy
 import json
 from pathlib import Path
 from typing import Any
@@ -43,6 +44,8 @@ from .const import (
     CONF_INSTALL_CLOCK_VIEW,
     CONF_LASTFM_KEY,
     CONF_LASTFM_USER,
+    CONF_NOWPLAYING_ENTITIES,
+    CONF_NOWPLAYING_SOURCE,
     CONF_LATITUDE,
     CONF_LAYOUT,
     CONF_LOAD_FONTS,
@@ -95,6 +98,7 @@ from .const import (
     SIDEBAR_POSITIONS,
     STATIC_URL,
     TEXT_SCALES,
+    NOWPLAYING_SOURCES,
     THEMES,
     TICKER_SOURCES,
     TITLE,
@@ -309,11 +313,18 @@ class RundownConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class RundownOptionsFlow(OptionsFlow):
-    """Menu-driven options: edit any section, then save once."""
+    """Menu-driven options. Each section is saved as soon as it is submitted.
+
+    Only the options a section actually changed are written, on top of the
+    entry's current options, so a layout dragged on the page (or anything
+    else saved while this dialog is open) is never overwritten by a stale
+    copy.
+    """
 
     def __init__(self) -> None:
         """Initialise."""
         self._options: dict[str, Any] | None = None
+        self._base: dict[str, Any] = {}
         self._file_path: str = ""
         self._imported_count: int = 0
         self._exported_secrets: bool = False
@@ -321,16 +332,32 @@ class RundownOptionsFlow(OptionsFlow):
     @property
     def _o(self) -> dict[str, Any]:
         if self._options is None:
-            self._options = merged_options(self.config_entry.options)
+            self._reload()
+        assert self._options is not None
         return self._options
+
+    def _reload(self) -> None:
+        """Start the next section from the entry's current options."""
+        self._options = merged_options(self.config_entry.options)
+        self._base = copy.deepcopy(self._options)
+
+    def _persist(self) -> None:
+        """Write what the last section changed straight to the entry."""
+        changed = {k: v for k, v in self._o.items() if k not in self._base or self._base[k] != v}
+        if changed:
+            self.hass.config_entries.async_update_entry(
+                self.config_entry, options={**self.config_entry.options, **copy.deepcopy(changed)}
+            )
+        self._reload()
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Show the section menu."""
+        self._reload()
         return self.async_show_menu(step_id="init", menu_options=OPTION_MENU)
 
     async def async_step_save(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Persist all edited sections."""
-        return self.async_create_entry(data=self._o)
+        """Close the dialog; every section was already saved on submit."""
+        return self.async_create_entry(data=dict(self.config_entry.options))
 
     async def _async_form(
         self,
@@ -352,6 +379,7 @@ class RundownOptionsFlow(OptionsFlow):
             errors = await validate(user_input) if validate else {}
             if not errors:
                 apply(user_input)
+                self._persist()
                 return await (back or self.async_step_init)()
             schema = self.add_suggested_values_to_schema(schema, user_input)
         return self.async_show_form(
@@ -591,20 +619,31 @@ class RundownOptionsFlow(OptionsFlow):
 
     # ── Now playing ────────────────────────────────────────────────────
     async def async_step_now_playing(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Last.fm now playing."""
+        """Now playing from Last.fm or Music Assistant players."""
         o = self._o
         schema = vol.Schema(
             {
+                vol.Required(CONF_NOWPLAYING_SOURCE, default=o[CONF_NOWPLAYING_SOURCE]): _select(
+                    NOWPLAYING_SOURCES, "nowplaying_source"
+                ),
+                _optional(CONF_NOWPLAYING_ENTITIES, o): _entity("media_player", multiple=True),
                 _optional(CONF_LASTFM_KEY, o): _secret(),
                 _optional(CONF_LASTFM_USER, o): _text(),
             }
         )
 
+        async def validate(data: dict[str, Any]) -> dict[str, str]:
+            if data[CONF_NOWPLAYING_SOURCE] == "lastfm" and data.get(CONF_LASTFM_KEY) and not data.get(CONF_LASTFM_USER):
+                return {CONF_LASTFM_USER: "lastfm_user_required"}
+            return {}
+
         def apply(data: dict[str, Any]) -> None:
+            o[CONF_NOWPLAYING_SOURCE] = data[CONF_NOWPLAYING_SOURCE]
+            o[CONF_NOWPLAYING_ENTITIES] = list(data.get(CONF_NOWPLAYING_ENTITIES) or [])
             for key in (CONF_LASTFM_KEY, CONF_LASTFM_USER):
                 o[key] = data.get(key, "")
 
-        return await self._async_form("now_playing", schema, user_input, apply)
+        return await self._async_form("now_playing", schema, user_input, apply, validate)
 
     # ── Home Assistant alerts ──────────────────────────────────────────
     async def async_step_alerts(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -783,6 +822,7 @@ class RundownOptionsFlow(OptionsFlow):
                 base = Path(self.hass.config.config_dir).resolve()
                 imported = options_from_legacy(result, str(path.parent.relative_to(base).as_posix()))
                 self._o.update(imported)
+                self._persist()
                 self._file_path = str(path.relative_to(base).as_posix())
                 self._imported_count = len(imported)
                 return await self.async_step_import_done()
@@ -791,7 +831,7 @@ class RundownOptionsFlow(OptionsFlow):
         return self.async_show_form(step_id="import_settings", data_schema=schema, errors=errors)
 
     async def async_step_import_done(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Confirm what was imported; nothing is stored until Save."""
+        """Confirm what was imported (already saved)."""
         if user_input is not None:
             return await self.async_step_init()
         return self.async_show_form(

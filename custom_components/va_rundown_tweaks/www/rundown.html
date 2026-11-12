@@ -930,6 +930,14 @@ body.admin #add-widget-menu.open { display:block; animation: awm-pop .16s cubic-
   display:flex; align-items:center; gap:8px;
 }
 #mob-app .mc-heading::after { content:''; flex:1; height:1px; background:var(--divider); }
+/* "as of 2:13 PM" — a card showing an older copy because its source won't load */
+.as-of {
+  margin-left:auto; order:1; white-space:nowrap;
+  font-family:var(--font-sans); font-size:var(--t-xs); font-weight:500;
+  letter-spacing:.06em; text-transform:none; color:var(--text-faint); opacity:.9;
+}
+.as-of::before { content:''; display:inline-block; width:.5em; height:.5em; margin-right:.45em;
+  border-radius:50%; background:currentColor; opacity:.7; vertical-align:.08em; }
 #mob-app .mc-scroll { flex:1; min-height:0; overflow:hidden; display:flex; flex-direction:column; }
 
 /* ── Progress bar — same "reset width, then transition to 100%" trick
@@ -1935,6 +1943,7 @@ async function saveLayoutToHA() {
       wx_rotation_enabled: !!CFG.wxRotationEnabled,
       wx_slides: CFG.wxSlides || [],
     });
+    _selfSaveAt = Date.now();
     await refreshConfigHash(); // our own save must not trigger a reload
   } catch (err) {
     console.error('Saving layout to Home Assistant failed:', err);
@@ -1963,6 +1972,8 @@ let CFG = {
   tickerFeeds:{}, corsProxyFallback:false, icsConfigured:false,
   broadcastSeconds:15, mobileBreakpoint:600, loadFonts:true,
   isAdmin:false, configHash:'',
+  wmataConfigured:false, esvConfigured:false, lfmConfigured:false,
+  nowPlayingSource:'lastfm', nowPlayingEntities:[],
   haFrontDoorEntity:'', haFrontDoorOperatorEntity:'',
   haBackDoorEntity:'', haBackDoorOperatorEntity:'',
   haDoorbellEntity:'',
@@ -2407,20 +2418,41 @@ function showStandaloneNotice(detail) {
 }
 
 let _cfgHash = '';
+let _selfSaveAt = 0;
 async function refreshConfigHash() {
   try { _cfgHash = (await haWS({ type: 'va_rundown_tweaks/config' })).configHash; } catch {}
 }
-// Option changes made under Settings → Devices & services reach every open
-// Rundown screen within a minute, without anyone touching the device.
+// Option changes made under Settings → Devices & services are pushed to
+// every open screen (va_rundown_tweaks/subscribe_config); the 5-minute
+// check below is the fallback for a missed push.
+let _notLoadedSince = 0;
+const NOT_LOADED_RELOAD_MS = 4 * 60 * 1000;
 async function checkConfigChanged() {
   try {
     const fresh = await haWS({ type: 'va_rundown_tweaks/config' });
-    if (_cfgHash && fresh.configHash !== _cfgHash) location.reload();
+    _notLoadedSince = 0;
+    if (!_cfgHash || fresh.configHash === _cfgHash) return;
+    // A layout this screen just saved changes the hash too.
+    if (Date.now() - _selfSaveAt < 10000) { _cfgHash = fresh.configHash; return; }
+    location.reload();
   } catch (err) {
     // Integration disabled or removed: reload so the page actually stops
-    // (Home Assistant then serves a "disabled" page) instead of carrying on.
-    if (err && (err.code === 'not_loaded' || err.code === 'unknown_command')) location.reload();
+    // (Home Assistant then serves a "not running" page that checks back
+    // every minute). Right after a restart the websocket is up before the
+    // integration has loaded, so only believe it after a few minutes.
+    if (!err || (err.code !== 'not_loaded' && err.code !== 'unknown_command')) return;
+    if (!_notLoadedSince) _notLoadedSince = Date.now();
+    if (Date.now() - _notLoadedSince >= NOT_LOADED_RELOAD_MS) location.reload();
   }
+}
+let _cfgPushTimer = null;
+function _watchConfig(hass) {
+  hass.connection.subscribeMessage(() => {
+    // One save can update the options more than once; settle first.
+    clearTimeout(_cfgPushTimer);
+    _cfgPushTimer = setTimeout(checkConfigChanged, 1500);
+  }, { type: 'va_rundown_tweaks/subscribe_config' })
+    .catch(e => console.warn('Config push unavailable, polling instead:', e.message || e));
 }
 
 function loadFonts() {
@@ -2439,8 +2471,13 @@ function loadFonts() {
 // Decided once at boot, not on live resize: a kiosk's screen doesn't
 // change size mid-session, and swapping the whole engine underneath a
 // running cycle isn't worth supporting for a case that doesn't happen.
+// A phone held upright is tall but narrow; the 16-column grid is unreadable
+// there, so a narrow screen gets the small-screen cycle too.
+const NARROW_SCREEN_PX = 700;
 function detectMode() {
-  return window.innerHeight <= (CFG.mobileBreakpoint || 600) ? 'mobile' : 'desktop';
+  const short = window.innerHeight <= (CFG.mobileBreakpoint || 600);
+  const narrow = window.innerWidth < NARROW_SCREEN_PX;
+  return short || narrow ? 'mobile' : 'desktop';
 }
 
 // ── Mobile module cycle engine ──────────────────────────────────────
@@ -2468,7 +2505,7 @@ const MODULE_DEFS = {
   metro: {
     heading: 'DC Metro',
     body: () => `<div id="mob-metro-body" class="mc-scroll"></div>`,
-    enabled: () => !!CFG.wmataKey && CFG.stations.length > 0,
+    enabled: () => _metroConfigured(),
   },
   todo: {
     heading: 'To Do',
@@ -2765,6 +2802,7 @@ async function boot() {
   try {
     mergeCfg(await haWS({ type: 'va_rundown_tweaks/config' }));
     _cfgHash = CFG.configHash;
+    _watchConfig(hass);
   } catch (err) {
     console.error('Loading Rundown config failed:', err);
     showStandaloneNotice(err && err.code === 'not_loaded'
@@ -2804,13 +2842,14 @@ async function boot() {
   setInterval(loadTicker,   10*60*1000);
   setInterval(loadScripture, 24*60*60*1000);
   setInterval(loadTodo,      5*60*1000);
-  setInterval(loadNowPlaying, 15*1000);
+  // Players are local state, so they can be checked often; Last.fm is a web call.
+  setInterval(loadNowPlaying, CFG.nowPlayingSource === 'music_assistant' ? 4*1000 : 15*1000);
   // Alerts poll fast — a door-open warning or a 15s broadcast are both
   // time-sensitive enough that the 15-30s cadence used elsewhere would
   // feel laggy or could miss a broadcast's window entirely.
   setInterval(loadHaAlerts,  4*1000);
   setInterval(loadThermostat, 60*1000);
-  setInterval(checkConfigChanged, 60*1000);
+  setInterval(checkConfigChanged, 5*60*1000);
 
   if (mode === 'mobile') runCycle();
 }
@@ -3260,8 +3299,7 @@ async function loadScripture() {
   const doy = Math.floor((now - new Date(now.getFullYear(),0,0)) / 86400000);
   const localFallback = ESV_VERSES[doy % ESV_VERSES.length];
 
-  const key = (CFG.esvKey || '').trim();
-  if (!key) {
+  if (!CFG.esvConfigured) {
     // No API key configured — use built-in fallback verses.
     console.warn('loadScripture: CFG.esvKey is empty — using hardcoded fallback verse, no API call made');
     _scriptureTargets().forEach(el=>renderScripture(el, localFallback.ref, localFallback.text));
@@ -3294,7 +3332,7 @@ async function loadScripture() {
     console.warn('OurManna fetch failed:', e.name === 'AbortError' ? 'timed out after 8s' : e.message, '— using local verse rotation instead');
   }
 
-  console.log('loadScripture: fetching', ref, 'from ESV API with key ending …' + key.slice(-4));
+  console.log('loadScripture: fetching', ref, 'from ESV through Home Assistant');
 
   // Cache key includes the ref so a stale cache from a previous verse is
   // never mistaken for today's — a failed fetch falls back to the most
@@ -3303,40 +3341,20 @@ async function loadScripture() {
   const cacheKey = 'rundown_scripture_' + ref;
 
   try {
-    // API-rendered text is cleaner than the hardcoded strings (no stray whitespace).
-    const qRef = encodeURIComponent(ref);
-    const r = await _fetchTimeout(
-      `https://api.esv.org/v3/passage/text/?q=${qRef}` +
-      '&include-headings=false&include-footnotes=false' +
-      '&include-verse-numbers=false&include-short-copyright=false' +
-      '&include-passage-references=false',
-      { headers: { Authorization: `Token ${key}` } },
-      10000
-    );
-    if (r.ok) {
-      const d = await r.json();
-      const text = (d.passages || [])[0]?.trim();
-      const displayRef = d.canonical || ref;
-      if (text) {
-        _cacheSet(cacheKey, { ref: displayRef, text });
-        _scriptureTargets().forEach(el => renderScripture(el, displayRef, text));
-        return;
-      }
-      console.warn('ESV API returned no passage text for', ref, '— using fallback verse');
-    } else {
-      // Surface *why* it failed — 401/403 means the key is wrong/revoked,
-      // 429 means the daily/hourly rate limit was hit, anything else is
-      // likely a network/proxy problem. This is the detail to check first
-      // if scripture keeps showing the generic fallback text.
-      const body = await r.text().catch(()=>'');
-      console.warn(`ESV API request failed: HTTP ${r.status} ${r.statusText}`, body.slice(0,200), '— using fallback verse');
+    // Home Assistant holds the key and fetches the passage (va_rundown_tweaks/esv),
+    // once a day for every screen.
+    const d = await withTimeout(haWS({ type: 'va_rundown_tweaks/esv', ref }), 20000, 'ESV');
+    const text = (d.passages || [])[0]?.trim();
+    const displayRef = d.canonical || ref;
+    if (text) {
+      _cacheSet(cacheKey, { ref: displayRef, text });
+      _scriptureTargets().forEach(el => renderScripture(el, displayRef, text));
+      return;
     }
+    console.warn('ESV returned no passage text for', ref, '— using fallback verse');
   } catch (e) {
-    if (e.name === 'AbortError') {
-      console.warn('ESV fetch timed out after 10s (device likely cannot reach api.esv.org — check network/firewall/DNS) — using fallback verse');
-    } else {
-      console.warn('ESV fetch failed (network/CORS):', e.message, '— using fallback verse');
-    }
+    // http_error "ESV HTTP 401/403" = key wrong or revoked, 429 = rate limit.
+    console.warn('ESV fetch failed:', e.message || e.code || e, '— using fallback verse');
   }
 
   // Fetch failed — prefer the last real ESV text for *this* reference
@@ -3417,6 +3435,7 @@ async function saveTodoToken(token) {
   try {
     await haWS({ type: 'va_rundown_tweaks/save_todo_token', refresh_token: token });
     CFG.todoRefreshToken = token;
+    _selfSaveAt = Date.now();
     await refreshConfigHash();
     return true;
   } catch (err) {
@@ -3877,7 +3896,7 @@ function startWxRotation(steps) {
   update();
 }
 
-// ── Last.fm Now Playing ──────────────────────────────────────────
+// ── Now Playing (Last.fm or Music Assistant) ─────────────────────
 let _lastNpTrack = '';
 // Mobile's slide-cycle engine reads this to decide whether "Now Playing"
 // gets a turn in the rotation at all — same rule the desktop grid uses
@@ -3895,34 +3914,75 @@ function _hideNowPlaying(el, body) {
     el.style.display = 'none';
   }
 }
+const _npEsc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
+// Last.fm, fetched by Home Assistant (va_rundown_tweaks/lastfm) so the key
+// stays there. Resolves to the playing track or null.
+async function _npFromLastfm() {
+  if (!CFG.lfmConfigured && !(CFG.lfmKey && CFG.lfmUser)) return null;
+  const d = await haWS({ type: 'va_rundown_tweaks/lastfm' });
+  const track = d.recenttracks?.track?.[0];
+  if (track?.['@attr']?.nowplaying !== 'true') return null;
+  return {
+    title: track.name,
+    artist: track.artist?.['#text'] || '',
+    album: track.album?.['#text'] || '',
+    art: track.image?.find(i => i.size === 'extralarge')?.['#text'] || '',
+  };
+}
+// Music Assistant: the first chosen player that is playing (every Music
+// Assistant player when none are chosen), straight from hass.states.
+function _npPlayers(hass) {
+  const chosen = CFG.nowPlayingEntities || [];
+  if (chosen.length) return chosen;
+  return Object.values(hass.entities || {})
+    .filter(e => e.platform === 'music_assistant' && e.entity_id.startsWith('media_player.'))
+    .map(e => e.entity_id);
+}
+function _npFromPlayers() {
+  const hass = findHass();
+  if (!hass) return null;
+  for (const id of _npPlayers(hass)) {
+    const st = hass.states[id];
+    const a = st?.attributes || {};
+    if (st?.state !== 'playing' || !a.media_title) continue;
+    return {
+      title: a.media_title,
+      artist: a.media_artist || a.media_album_artist || '',
+      album: a.media_album_name || '',
+      art: a.entity_picture_local || a.entity_picture || '',
+    };
+  }
+  return null;
+}
+function _npConfigured() {
+  return CFG.nowPlayingSource === 'music_assistant' ? true : !!(CFG.lfmConfigured || (CFG.lfmKey && CFG.lfmUser));
+}
 async function loadNowPlaying() {
   const el = document.getElementById('panel-nowplaying');
   const body = document.getElementById('nowplaying-body');
   const mBody = document.getElementById('mob-nowplaying-body');
   if (!el && !mBody) return;
-  if (!CFG.lfmKey || !CFG.lfmUser) { if (el) el.style.display = 'none'; _npActive = false; return; }
+  if (!_npConfigured()) { if (el) el.style.display = 'none'; _npActive = false; return; }
 
   try {
-    const r = await fetch(`https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&user=${CFG.lfmUser}&api_key=${CFG.lfmKey}&limit=1&format=json`);
-    const d = await r.json();
-    const track = d.recenttracks?.track?.[0];
-    const isPlaying = track?.['@attr']?.nowplaying === 'true';
-    _npActive = !!isPlaying;
+    const track = CFG.nowPlayingSource === 'music_assistant' ? _npFromPlayers() : await _npFromLastfm();
+    _npActive = !!track;
 
     // HA Alerts shares this panel's slot (desktop) / rotation turn
     // (mobile) and takes priority when active — see _updateAlertsVisibility().
-    if (isPlaying && !HIDDEN_WIDGETS.includes('nowplaying') && !_haAlertActive) {
-      const trackId = `${track.name}-${track.artist['#text']}`;
+    if (track && !HIDDEN_WIDGETS.includes('nowplaying') && !_haAlertActive) {
+      const trackId = `${track.title}-${track.artist}-${track.art}`;
       if (trackId !== _lastNpTrack) {
         _lastNpTrack = trackId;
-        const art = track.image.find(i => i.size === 'extralarge')?.['#text'] || '';
+        // The art URL goes inside url('…') in a style attribute.
+        const art = encodeURI(String(track.art || '')).replace(/'/g, '%27');
         const html = `
           <div class="np-container fi">
             <div class="np-record" style="--art: url('${art}')"></div>
             <div class="np-info">
-              <div class="np-track">${track.name}</div>
-              <div class="np-artist">${track.artist['#text']}</div>
-              <div class="np-album">${track.album?.['#text'] || ''}</div>
+              <div class="np-track">${_npEsc(track.title)}</div>
+              <div class="np-artist">${_npEsc(track.artist)}</div>
+              <div class="np-album">${_npEsc(track.album)}</div>
               <div class="np-viz">
                 <div class="np-viz-bar" style="animation-delay:-0.1s"></div>
                 <div class="np-viz-bar" style="animation-delay:-0.4s"></div>
@@ -4417,11 +4477,29 @@ async function loadWeather(){
       data = await r.json();
     }
     _lastWx = data;
-    renderRcWeather(data);
-    setModuleError('weather', false);
-    if (el) renderWeather(el, data);
-    if (hasMobile) renderWeatherTopHourly(data);
-  } catch (err) { console.warn('Weather load failed:', err); renderWeatherDemo(el); }
+    _cacheSet(WX_CACHE_KEY, data);
+    _showWeather(el, hasMobile, data, null);
+  } catch (err) {
+    console.warn('Weather load failed:', err);
+    // A recent real forecast, labelled with its age, beats demo numbers.
+    const cached = _cacheGetWithTs(WX_CACHE_KEY);
+    if (cached && cached.data && Date.now() - cached.ts < WX_CACHE_MAX_AGE_MS) {
+      _lastWx = cached.data;
+      _showWeather(el, hasMobile, cached.data, cached.ts);
+    } else {
+      setAsOf('weather', null);
+      renderWeatherDemo(el);
+    }
+  }
+}
+const WX_CACHE_KEY = 'rundown_wx_cache_v1';
+const WX_CACHE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+function _showWeather(el, hasMobile, data, staleTs){
+  renderRcWeather(data);
+  setModuleError('weather', false);
+  if (el) renderWeather(el, data);
+  if (hasMobile) renderWeatherTopHourly(data);
+  setAsOf('weather', staleTs);
 }
 function renderWeatherDemo(el){
   setModuleError('weather', true); // unconfigured or failed: demo data only
@@ -5221,8 +5299,10 @@ function _metroError(msg){
   });
 }
 
+// The key stays in Home Assistant; the page only learns it is set.
+function _metroConfigured(){ return (!!CFG.wmataConfigured || !!CFG.wmataKey) && CFG.stations.length > 0; }
 async function loadMetro(){
-  if(!CFG.wmataKey||!CFG.stations.length){
+  if(!_metroConfigured()){
     _metroError('Metro not configured — add a WMATA API key and station codes in Settings.');
     return;
   }
@@ -5604,10 +5684,14 @@ function withTimeout(promise, ms, what) {
     new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${what} timed out after ${ms / 1000}s`)), ms); }),
   ]).finally(() => clearTimeout(timer));
 }
+// What Home Assistant said about the last copy of each source:
+// { fetchedAt (ms), stale } — stale means HA served an older good copy.
+const _sourceMeta = {};
 async function fetchSource(source, opts = {}) {
   try {
     const res = await withTimeout(haWS({ type: 'va_rundown_tweaks/fetch', source }), HA_FETCH_TIMEOUT_MS, `Fetching ${source}`);
     if (opts.validate && !opts.validate(res.text)) throw new Error('Response failed validation');
+    _sourceMeta[source] = { fetchedAt: res.fetched_at ? Date.parse(res.fetched_at) : Date.now(), stale: !!res.stale };
     return res.text;
   } catch (err) {
     if (!CFG.corsProxyFallback || !opts.url) throw err;
@@ -5640,10 +5724,35 @@ async function fetchViaProxy(url, opts={}){
   }
 }
 
+// ── Staleness label ("as of 2:13 PM") ──────────────────────────────
+// Shown in a card's heading while it is showing an older copy because its
+// source won't load; cleared (ts = null) once fresh data arrives.
+function _asOfText(ts){
+  const d = new Date(ts), now = new Date();
+  let h = d.getHours(); const m = pad(d.getMinutes());
+  const time = CFG.use24h ? `${pad(h)}:${m}` : `${h % 12 || 12}:${m} ${h >= 12 ? 'PM' : 'AM'}`;
+  if (d.toDateString() === now.toDateString()) return `as of ${time}`;
+  return `as of ${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()]} ${time}`;
+}
+function setAsOf(mod, ts){
+  const heads = [
+    document.querySelector(`#panel-${mod} .panel-head`),
+    document.querySelector(`.mob-slide[data-mod="${mod}"] .mc-heading`),
+  ].filter(Boolean);
+  for (const head of heads) {
+    let tag = head.querySelector('.as-of');
+    if (!ts || isNaN(ts)) { tag?.remove(); continue; }
+    if (!tag) { tag = document.createElement('span'); tag.className = 'as-of'; head.appendChild(tag); }
+    tag.textContent = _asOfText(ts);
+    tag.title = 'Could not refresh; showing the last copy that loaded';
+  }
+}
+
 // ── Simple localStorage cache so a transient outage shows yesterday's
 //    known-good data instead of an empty/error panel ──────────────────
 function _cacheSet(key, data){ try{ localStorage.setItem(key, JSON.stringify({data, ts:Date.now()})); } catch {} }
 function _cacheGet(key){ try{ const raw=localStorage.getItem(key); if(!raw) return null; return JSON.parse(raw).data; } catch { return null; } }
+function _cacheGetWithTs(key){ try{ const raw=localStorage.getItem(key); return raw ? JSON.parse(raw) : null; } catch { return null; } }
 
 let _calRetryTimer=null, _calFailStreak=0;
 function _clearCalRetry(){ if(_calRetryTimer){ clearTimeout(_calRetryTimer); _calRetryTimer=null; } }
@@ -5715,6 +5824,8 @@ function _calCached(){
     return c && Date.now()-c.ts<CAL_CACHE_MAX_AGE_MS && c.data && c.data.length ? c.data : null;
   }catch{ return null; }
 }
+// When the local copy was saved (ms), for the "as of" label.
+function _calCachedTs(){ return _cacheGetWithTs(CAL_CACHE_KEY)?.ts || null; }
 // Nothing trustworthy to show: take the Agenda off the screen entirely
 // (the retry brings it back) rather than show a partial or empty list.
 function _agendaHide(){
@@ -5764,14 +5875,17 @@ async function _loadCalendar(){
       }
       _calEmptyStreak=0; _calFailStreak=0;
       renderCalendarAll(events);
-      _cacheSet(CAL_CACHE_KEY, events);
+      const meta=_sourceMeta.ics;
+      // Home Assistant may answer with its last good copy while Outlook is down.
+      setAsOf('agenda', meta && meta.stale ? meta.fetchedAt : null);
+      if(!(meta && meta.stale)) _cacheSet(CAL_CACHE_KEY, events);
       console.info(`Calendar: ${events.length} events from the feed in ${Math.round(performance.now()-t0)} ms`);
       return;
     } catch (err) {
       console.error('Calendar (ICS) load failed:', err);
       _agendaDiag.error=`${new Date().toLocaleTimeString()} ${err && (err.stack || err.message) || err}`.slice(0, 600);
       const cached=_calCached();
-      if(cached) renderCalendarAll(cached);
+      if(cached){ renderCalendarAll(cached); setAsOf('agenda', _calCachedTs()); }
       else _agendaHide();
       _scheduleCalRetry();
       return;
@@ -5784,12 +5898,13 @@ async function _loadCalendar(){
       const events=(await r.json()).value||[];
       _calFailStreak=0;
       renderCalendarAll(events);
+      setAsOf('agenda', null);
       _cacheSet(CAL_CACHE_KEY, events);
       return;
     } catch (err) {
       console.error('Calendar (Graph) load failed:', err);
       const cached=_calCached();
-      if(cached) renderCalendarAll(cached);
+      if(cached){ renderCalendarAll(cached); setAsOf('agenda', _calCachedTs()); }
       else _agendaHide();
       _scheduleCalRetry();
       return;
@@ -6175,6 +6290,12 @@ function mergeCfg(d) {
   if (d.lat != null)                  CFG.lat = Number(d.lat);
   if (d.lon != null)                  CFG.lon = Number(d.lon);
   if (d.wmataKey != null)             CFG.wmataKey = d.wmataKey;
+  // Fetched by Home Assistant with keys the page never sees.
+  if (d.wmataConfigured != null)      CFG.wmataConfigured = !!d.wmataConfigured;
+  if (d.esvConfigured != null)        CFG.esvConfigured = !!d.esvConfigured;
+  if (d.lfmConfigured != null)        CFG.lfmConfigured = !!d.lfmConfigured;
+  if (['lastfm', 'music_assistant'].includes(d.nowPlayingSource)) CFG.nowPlayingSource = d.nowPlayingSource;
+  if (Array.isArray(d.nowPlayingEntities)) CFG.nowPlayingEntities = [...d.nowPlayingEntities];
   if (Array.isArray(d.stations))      CFG.stations = [...d.stations];
   if (d.icsUrl != null)               CFG.icsUrl = d.icsUrl;
   if (d.outlookUrl != null)           CFG.outlookUrl = d.outlookUrl;

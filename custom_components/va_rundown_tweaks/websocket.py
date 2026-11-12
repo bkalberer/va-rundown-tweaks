@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
+import hashlib
 import json
 import logging
 import time
 from typing import Any
+from urllib.parse import urlencode
 
 import aiohttp
 import voluptuous as vol
@@ -15,10 +18,16 @@ from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
 
 from .const import (
     BUILTIN_FEEDS,
     CONF_BG_FOLDER,
+    CONF_ESV_KEY,
+    CONF_LASTFM_KEY,
+    CONF_LASTFM_USER,
     CONF_MS_REFRESH_TOKEN,
     CONF_TODO_SOURCE,
     CONF_WMATA_KEY,
@@ -26,11 +35,15 @@ from .const import (
     DOMAIN,
     FETCH_MAX_BYTES,
     FETCH_TIMEOUT,
+    SIGNAL_OPTIONS_UPDATED,
     WS_CONFIG,
+    WS_ESV,
     WS_FETCH,
+    WS_LASTFM,
     WS_SAVE_LAYOUT,
     WS_SAVE_TODO_TOKEN,
     WS_STATUS,
+    WS_SUBSCRIBE_CONFIG,
     WS_WMATA,
 )
 from .http import list_photos, resolve_photo_folder
@@ -56,6 +69,9 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_save_todo_token)
     websocket_api.async_register_command(hass, ws_fetch)
     websocket_api.async_register_command(hass, ws_wmata)
+    websocket_api.async_register_command(hass, ws_esv)
+    websocket_api.async_register_command(hass, ws_lastfm)
+    websocket_api.async_register_command(hass, ws_subscribe_config)
 
 
 def _loaded_entry(hass: HomeAssistant) -> ConfigEntry | None:
@@ -200,13 +216,23 @@ async def ws_fetch(
 
     try:
         if msg["source"] == "ics":
-            text = await _async_fetch_calendar(hass, url)
+            text, fetched_at, stale = await _calendar(hass).async_get(url)
         else:
             text = await _async_get_text(async_get_clientsession(hass), url)
+            fetched_at, stale = time.time(), False
     except _FetchError as err:
         connection.send_error(msg["id"], err.code, str(err))
         return
-    connection.send_result(msg["id"], {"status": 200, "text": text})
+    connection.send_result(
+        msg["id"],
+        {
+            "status": 200,
+            "text": text,
+            # The page labels a card "as of …" when it is showing an old copy.
+            "fetched_at": dt_util.utc_from_timestamp(fetched_at).isoformat(),
+            "stale": stale,
+        },
+    )
 
 
 class _FetchError(Exception):
@@ -230,9 +256,11 @@ async def _async_read_body(resp: aiohttp.ClientResponse) -> bytes:
     return bytes(body)
 
 
-async def _async_get_text(session: aiohttp.ClientSession, url: str) -> str:
+async def _async_get_text(
+    session: aiohttp.ClientSession, url: str, timeout: float = FETCH_TIMEOUT
+) -> str:
     try:
-        async with asyncio.timeout(FETCH_TIMEOUT):
+        async with asyncio.timeout(timeout):
             async with session.get(url, headers={"User-Agent": "HomeAssistant-VA-Rundown"}) as resp:
                 status = resp.status
                 charset = resp.charset or "utf-8"
@@ -245,34 +273,96 @@ async def _async_get_text(session: aiohttp.ClientSession, url: str) -> str:
 
 
 DATA_CALENDAR = f"{DOMAIN}_calendar"
+CALENDAR_STORAGE_KEY = f"{DOMAIN}.calendar"
 CALENDAR_REUSE_SECONDS = 60
-CALENDAR_KEEP_SECONDS = 6 * 3600
+# A good copy stands in for a feed that won't load for up to a day; the page
+# says how old it is.
+CALENDAR_KEEP_SECONDS = 24 * 3600
+# After a failed fetch, screens get the old copy straight away for a minute
+# instead of each waiting out its own timeout.
+CALENDAR_RETRY_SECONDS = 60
+# Published Outlook calendars are slow to generate.
+CALENDAR_TIMEOUT = 40
 
 
-async def _async_fetch_calendar(hass: HomeAssistant, url: str) -> str:
-    """Fetch the published calendar; on failure, serve a recent good copy.
+def _url_key(url: str) -> str:
+    return hashlib.sha256(url.encode()).hexdigest()
 
-    A copy that doesn't end in END:VCALENDAR was cut off and counts as a
-    failure. Every Rundown screen polls, so a result is shared between
-    them for a minute.
+
+class CalendarCache:
+    """The published calendar, shared by every screen.
+
+    The last good copy is kept in a Store so it survives a restart: an
+    Outlook outage right after Home Assistant restarts no longer empties the
+    agenda. One fetch runs at a time, and a failure is remembered briefly.
     """
-    now = time.monotonic()
-    last: dict[str, Any] | None = hass.data.get(DATA_CALENDAR)
-    if last and last["url"] != url:
-        last = None
-    if last and now - last["fetched"] < CALENDAR_REUSE_SECONDS:
-        return last["text"]
-    try:
-        text = await _async_get_text(async_get_clientsession(hass), url)
-        if not text.rstrip().endswith("END:VCALENDAR"):
-            raise _FetchError("incomplete", "Calendar feed was cut off")
-    except _FetchError as err:
-        if last and now - last["fetched"] < CALENDAR_KEEP_SECONDS:
-            _LOGGER.warning("Calendar fetch failed (%s); showing the last good copy", err)
-            return last["text"]
-        raise
-    hass.data[DATA_CALENDAR] = {"url": url, "text": text, "fetched": now}
-    return text
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Initialise."""
+        self.hass = hass
+        self._store: Store[dict[str, Any]] = Store(hass, 1, CALENDAR_STORAGE_KEY)
+        self._last: dict[str, Any] | None = None  # {"url", "text", "fetched"} (wall clock)
+        self._loaded = False
+        self._failed_at = 0.0  # monotonic
+        self._failure: _FetchError | None = None
+        self._inflight: asyncio.Future[tuple[str, float, bool]] | None = None
+
+    async def _async_load(self) -> None:
+        if self._loaded:
+            return
+        self._loaded = True
+        data = await self._store.async_load()
+        if data and isinstance(data.get("text"), str):
+            self._last = data
+
+    def _good_copy(self, url: str) -> dict[str, Any] | None:
+        last = self._last
+        if last and last.get("url") == _url_key(url) and time.time() - last["fetched"] < CALENDAR_KEEP_SECONDS:
+            return last
+        return None
+
+    async def async_get(self, url: str) -> tuple[str, float, bool]:
+        """Return (text, fetched_at, stale)."""
+        await self._async_load()
+        last = self._good_copy(url)
+        if last and time.time() - last["fetched"] < CALENDAR_REUSE_SECONDS:
+            return last["text"], last["fetched"], False
+        if self._failure and time.monotonic() - self._failed_at < CALENDAR_RETRY_SECONDS:
+            if last:
+                return last["text"], last["fetched"], True
+            raise self._failure
+        if self._inflight is None:
+            self._inflight = self.hass.async_create_task(self._async_fetch(url))
+        inflight = self._inflight
+        try:
+            return await asyncio.shield(inflight)
+        finally:
+            if inflight.done() and self._inflight is inflight:
+                self._inflight = None
+
+    async def _async_fetch(self, url: str) -> tuple[str, float, bool]:
+        try:
+            text = await _async_get_text(async_get_clientsession(self.hass), url, CALENDAR_TIMEOUT)
+            if not text.rstrip().endswith("END:VCALENDAR"):
+                raise _FetchError("incomplete", "Calendar feed was cut off")
+        except _FetchError as err:
+            self._failure, self._failed_at = err, time.monotonic()
+            if last := self._good_copy(url):
+                _LOGGER.warning("Calendar fetch failed (%s); showing the copy from %s", err,
+                                dt_util.as_local(dt_util.utc_from_timestamp(last["fetched"])).strftime("%H:%M"))
+                return last["text"], last["fetched"], True
+            raise
+        self._failure = None
+        now = time.time()
+        self._last = {"url": _url_key(url), "text": text, "fetched": now}
+        self._store.async_delay_save(lambda: self._last or {}, 10)
+        return text, now, False
+
+
+def _calendar(hass: HomeAssistant) -> CalendarCache:
+    if (cache := hass.data.get(DATA_CALENDAR)) is None:
+        cache = hass.data[DATA_CALENDAR] = CalendarCache(hass)
+    return cache
 
 
 WMATA_API = "https://api.wmata.com"
@@ -318,31 +408,186 @@ async def ws_wmata(
             return
         path = path.format(station=station)
 
-    cache: dict[str, tuple[float, Any]] = hass.data.setdefault(DATA_WMATA_CACHE, {})
-    now = time.monotonic()
-    if (hit := cache.get(path)) and hit[0] > now:
-        connection.send_result(msg["id"], hit[1])
-        return
+    async def _fetch() -> Any:
+        session = async_get_clientsession(hass)
+        try:
+            async with asyncio.timeout(FETCH_TIMEOUT):
+                async with session.get(f"{WMATA_API}{path}", headers={"api_key": key}) as resp:
+                    status = resp.status
+                    body = await _async_read_body(resp)
+        except (TimeoutError, aiohttp.ClientError) as err:
+            raise _FetchError("fetch_failed", str(err) or type(err).__name__) from err
+        if status >= 400:
+            raise _FetchError("http_error", f"WMATA HTTP {status}")
+        try:
+            return json.loads(body)
+        except ValueError as err:
+            raise _FetchError("bad_response", "WMATA returned invalid JSON") from err
 
-    session = async_get_clientsession(hass)
     try:
-        async with asyncio.timeout(FETCH_TIMEOUT):
-            async with session.get(f"{WMATA_API}{path}", headers={"api_key": key}) as resp:
-                status = resp.status
-                body = await _async_read_body(resp)
+        data = await _async_shared(hass, DATA_WMATA_CACHE, path, ttl, _fetch)
     except _FetchError as err:
         connection.send_error(msg["id"], err.code, str(err))
         return
+    connection.send_result(msg["id"], data)
+
+
+# A failed upstream call is answered from memory for this long, so a dead
+# key or an outage costs one request per interval, not one per screen.
+ERROR_REUSE_SECONDS = 10
+
+
+async def _async_shared(
+    hass: HomeAssistant,
+    bucket: str,
+    key: str,
+    ttl: float,
+    fetch: Callable[[], Awaitable[Any]],
+) -> Any:
+    """Cache a fetch for ttl seconds and share one in-flight request.
+
+    Screens that ask while a request is running wait for that request
+    instead of starting their own. Errors (_FetchError) are cached briefly.
+    """
+    entries: dict[str, dict[str, Any]] = hass.data.setdefault(bucket, {})
+    now = time.monotonic()
+    entry = entries.get(key)
+    if entry and entry["until"] > now:
+        if "error" in entry:
+            raise entry["error"]
+        return entry["data"]
+    if entry and (task := entry.get("task")) is not None:
+        return await asyncio.shield(task)
+
+    async def _run() -> Any:
+        try:
+            data = await fetch()
+        except _FetchError as err:
+            entries[key] = {"until": time.monotonic() + ERROR_REUSE_SECONDS, "error": err}
+            raise
+        except BaseException:
+            entries.pop(key, None)
+            raise
+        entries[key] = {"until": time.monotonic() + ttl, "data": data}
+        return data
+
+    task = hass.async_create_task(_run())
+    entries[key] = {"until": 0, "task": task}
+    return await asyncio.shield(task)
+
+
+ESV_API = "https://api.esv.org/v3/passage/text/"
+ESV_PARAMS = {
+    "include-headings": "false",
+    "include-footnotes": "false",
+    "include-verse-numbers": "false",
+    "include-short-copyright": "false",
+    "include-passage-references": "false",
+}
+DATA_ESV_CACHE = f"{DOMAIN}_esv_cache"
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): WS_ESV, vol.Required("ref"): vol.All(str, vol.Strip, vol.Length(min=1, max=80))}
+)
+@websocket_api.async_response
+async def ws_esv(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Fetch one passage's ESV text with the configured key.
+
+    The key used to be sent to every browser; now it stays in Home
+    Assistant and a day's verse is fetched once for every screen.
+    """
+    if (entry := _loaded_entry(hass)) is None:
+        _not_loaded(connection, msg)
+        return
+    key = str(entry.options.get(CONF_ESV_KEY) or "").strip()
+    if not key:
+        connection.send_error(msg["id"], "not_configured", "No ESV API key configured")
+        return
+    ref = msg["ref"]
+
+    async def _fetch() -> Any:
+        url = f"{ESV_API}?{urlencode({'q': ref, **ESV_PARAMS})}"
+        return await _async_get_json(hass, url, {"Authorization": f"Token {key}"}, "ESV")
+
+    try:
+        data = await _async_shared(hass, DATA_ESV_CACHE, ref, 24 * 3600, _fetch)
+    except _FetchError as err:
+        connection.send_error(msg["id"], err.code, str(err))
+        return
+    connection.send_result(
+        msg["id"], {"canonical": data.get("canonical"), "passages": data.get("passages") or []}
+    )
+
+
+LASTFM_API = "https://ws.audioscrobbler.com/2.0/"
+DATA_LASTFM_CACHE = f"{DOMAIN}_lastfm_cache"
+# Every screen polls every 15 s.
+LASTFM_REUSE_SECONDS = 10
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_LASTFM})
+@websocket_api.async_response
+async def ws_lastfm(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """The configured Last.fm user's latest track, fetched by Home Assistant."""
+    if (entry := _loaded_entry(hass)) is None:
+        _not_loaded(connection, msg)
+        return
+    key = str(entry.options.get(CONF_LASTFM_KEY) or "").strip()
+    user = str(entry.options.get(CONF_LASTFM_USER) or "").strip()
+    if not key or not user:
+        connection.send_error(msg["id"], "not_configured", "Last.fm is not configured")
+        return
+
+    async def _fetch() -> Any:
+        query = {"method": "user.getrecenttracks", "user": user, "api_key": key, "limit": 1, "format": "json"}
+        return await _async_get_json(hass, f"{LASTFM_API}?{urlencode(query)}", {}, "Last.fm")
+
+    try:
+        data = await _async_shared(hass, DATA_LASTFM_CACHE, user, LASTFM_REUSE_SECONDS, _fetch)
+    except _FetchError as err:
+        connection.send_error(msg["id"], err.code, str(err))
+        return
+    connection.send_result(msg["id"], data)
+
+
+async def _async_get_json(hass: HomeAssistant, url: str, headers: dict[str, str], what: str) -> Any:
+    session = async_get_clientsession(hass)
+    try:
+        async with asyncio.timeout(FETCH_TIMEOUT):
+            async with session.get(url, headers=headers) as resp:
+                status = resp.status
+                body = await _async_read_body(resp)
     except (TimeoutError, aiohttp.ClientError) as err:
-        connection.send_error(msg["id"], "fetch_failed", str(err) or type(err).__name__)
-        return
+        raise _FetchError("fetch_failed", str(err) or type(err).__name__) from err
     if status >= 400:
-        connection.send_error(msg["id"], "http_error", f"WMATA HTTP {status}")
-        return
+        raise _FetchError("http_error", f"{what} HTTP {status}")
     try:
         data = json.loads(body)
-    except ValueError:
-        connection.send_error(msg["id"], "bad_response", "WMATA returned invalid JSON")
+    except ValueError as err:
+        raise _FetchError("bad_response", f"{what} returned invalid JSON") from err
+    if not isinstance(data, dict):
+        raise _FetchError("bad_response", f"{what} returned an unexpected response")
+    return data
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_SUBSCRIBE_CONFIG})
+@callback
+def ws_subscribe_config(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Tell an open page as soon as the options change, so it can reload."""
+    if _loaded_entry(hass) is None:
+        _not_loaded(connection, msg)
         return
-    cache[path] = (now + ttl, data)
-    connection.send_result(msg["id"], data)
+
+    @callback
+    def _forward() -> None:
+        connection.send_message(websocket_api.event_message(msg["id"], {"changed": True}))
+
+    connection.subscriptions[msg["id"]] = async_dispatcher_connect(hass, SIGNAL_OPTIONS_UPDATED, _forward)
+    connection.send_result(msg["id"])

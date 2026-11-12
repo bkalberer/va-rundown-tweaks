@@ -45,6 +45,7 @@
   },
   "options": {
     "error": {
+      "lastfm_user_required": "Enter the Last.fm username too.",
       "weather_entity_required": "Choose a weather entity, or switch the source to Pirate Weather.",
       "weather_key_required": "Enter a Pirate Weather API key, or switch the source to a weather entity.",
       "folder_not_found": "Folder not found inside your config folder.",
@@ -63,7 +64,7 @@
     "step": {
       "init": {
         "title": "Rundown settings",
-        "description": "Edit any section, then choose **Save** to apply. Open Rundown screens pick up changes within a minute.",
+        "description": "Each section is saved as soon as you submit it, and open Rundown screens reload with the change within a few seconds. Choose **Done** (or just close this dialog) when you are finished.",
         "menu_options": {
           "display": "Display",
           "background": "Background photos",
@@ -79,7 +80,7 @@
           "view_assist": "View Assist & sidebar panel",
           "displays": "TV & kiosk displays",
           "import_export": "Import / export",
-          "save": "Save"
+          "save": "Done"
         }
       },
       "display": {
@@ -226,13 +227,17 @@
       },
       "now_playing": {
         "title": "Now playing",
-        "description": "The Now Playing widget appears only while Last.fm reports a track playing.",
+        "description": "The Now Playing widget appears only while something is playing.",
         "data": {
+          "nowplaying_source": "Source",
+          "nowplaying_entities": "Music Assistant players",
           "lastfm_key": "Last.fm API key",
           "lastfm_user": "Last.fm username"
         },
         "data_description": {
-          "lastfm_key": "From last.fm/api/account/create."
+          "nowplaying_source": "Last.fm shows what your Last.fm account is scrobbling. Music Assistant shows whatever is playing on the players below.",
+          "nowplaying_entities": "Leave empty to use every Music Assistant player. The first one that is playing is shown.",
+          "lastfm_key": "From last.fm/api/account/create. Home Assistant calls Last.fm for the screens, so the key stays in Home Assistant."
         }
       },
       "alerts": {
@@ -485,7 +490,7 @@
       },
       "import_export": {
         "title": "Import / export",
-        "description": "Move settings between this integration and a standalone rundown.html setup. Importing changes the settings in this dialog only, so choose **Save** afterwards to apply them.",
+        "description": "Move settings between this integration and a standalone rundown.html setup. Importing saves the imported settings straight away.",
         "menu_options": {
           "import_settings": "Import from a config file",
           "export_settings": "Export to a config file",
@@ -501,7 +506,7 @@
       },
       "import_done": {
         "title": "Imported",
-        "description": "Imported {count} settings from `{path}`.\n\nNothing has been stored yet: look through the sections, then choose **Save** on the main menu to apply them, or close this dialog to discard them."
+        "description": "Imported {count} settings from `{path}` and saved them. Open Rundown screens reload with them within a few seconds."
       },
       "export_settings": {
         "title": "Export settings",
@@ -571,6 +576,12 @@
         "none": "None",
         "home_assistant": "Home Assistant to-do lists",
         "microsoft": "Microsoft To Do"
+      }
+    },
+    "nowplaying_source": {
+      "options": {
+        "lastfm": "Last.fm",
+        "music_assistant": "Music Assistant players"
       }
     },
     "clock_background": {
