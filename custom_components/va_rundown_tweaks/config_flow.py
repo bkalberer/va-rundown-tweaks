@@ -21,12 +21,14 @@ from .const import (
     CONF_BG_IMAGES,
     CONF_BG_INTERVAL,
     CONF_BG_SHUFFLE,
-    CONF_BROADCAST_ENTITY,
     CONF_BROADCAST_SECONDS,
     CONF_CLOCK_BACKGROUND,
     CONF_CLOCK_THERMOSTAT,
     CONF_CORS_PROXY_FALLBACK,
     CONF_DOOR_ENTITY,
+    CONF_BACK_DOOR_ENTITY,
+    CONF_BACK_DOOR_OPERATOR_ENTITY,
+    CONF_DOORBELL_ENTITY,
     CONF_DOOR_OPERATOR_ENTITY,
     CONF_ESV_KEY,
     CONF_GRAPH_TOKEN,
@@ -73,6 +75,7 @@ from .const import (
     CONF_TODO_OVERDUE_DAYS,
     CONF_TODO_SHOW_UNDATED,
     CONF_TODO_SOURCE,
+    CONF_THEME,
     CONF_UNITS,
     CONF_USE_24H,
     CONF_WEATHER_ENTITY,
@@ -80,7 +83,6 @@ from .const import (
     CONF_WEATHER_SOURCE,
     CONF_WMATA_KEY,
     CONF_WMATA_STATIONS,
-    CONF_WX_BROADCAST_STYLE,
     CONF_WX_CITY_NAME,
     CONF_WX_ROTATION,
     CONF_WX_SLIDE_TIMES,
@@ -91,7 +93,9 @@ from .const import (
     MOBILE_MODULES,
     SIDEBAR_MODES,
     SIDEBAR_POSITIONS,
+    STATIC_URL,
     TEXT_SCALES,
+    THEMES,
     TICKER_SOURCES,
     TITLE,
     TODO_SOURCES,
@@ -102,6 +106,7 @@ from .const import (
     WX_SLIDES,
 )
 from .http import list_photos, resolve_photo_folder
+from .pairing import DATA_PAIRING, PAIR_PANEL_PATH
 from .rundown_config import (
     is_http_url,
     legacy_from_options,
@@ -138,6 +143,7 @@ OPTION_MENU = [
     "alerts",
     "content",
     "view_assist",
+    "displays",
     "import_export",
     "save",
 ]
@@ -357,10 +363,11 @@ class RundownOptionsFlow(OptionsFlow):
 
     # ── Display ────────────────────────────────────────────────────────
     async def async_step_display(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Text, units, clock format and mobile breakpoint."""
+        """Theme, text, units, clock format and mobile breakpoint."""
         o = self._o
         schema = vol.Schema(
             {
+                vol.Required(CONF_THEME, default=o[CONF_THEME]): _select(THEMES, "theme"),
                 vol.Required(CONF_TEXT_SCALE, default=str(o[CONF_TEXT_SCALE])): _select(TEXT_SCALES, "text_scale"),
                 vol.Required(CONF_TEXT_SHADOW, default=o[CONF_TEXT_SHADOW]): sel.BooleanSelector(),
                 vol.Required(CONF_USE_24H, default=o[CONF_USE_24H]): sel.BooleanSelector(),
@@ -430,7 +437,6 @@ class RundownOptionsFlow(OptionsFlow):
                     ),
                     {"collapsed": True},
                 ),
-                vol.Required(CONF_WX_BROADCAST_STYLE, default=o[CONF_WX_BROADCAST_STYLE]): sel.BooleanSelector(),
                 _optional(CONF_WX_CITY_NAME, o): _text(),
             }
         )
@@ -454,7 +460,6 @@ class RundownOptionsFlow(OptionsFlow):
             o[CONF_WX_ROTATION] = data[CONF_WX_ROTATION]
             o[CONF_WX_SLIDES_ENABLED] = data[CONF_WX_SLIDES_ENABLED]
             o[CONF_WX_SLIDE_TIMES] = {k: int(v) for k, v in data["slide_times"].items()}
-            o[CONF_WX_BROADCAST_STYLE] = data[CONF_WX_BROADCAST_STYLE]
             o[CONF_WX_CITY_NAME] = data.get(CONF_WX_CITY_NAME, "")
 
         return await self._async_form("weather", schema, user_input, apply, validate)
@@ -603,20 +608,29 @@ class RundownOptionsFlow(OptionsFlow):
 
     # ── Home Assistant alerts ──────────────────────────────────────────
     async def async_step_alerts(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Door alert, broadcast and thermostat readout."""
+        """Front/back door and doorbell alerts, broadcast and thermostat readout."""
         o = self._o
         schema = vol.Schema(
             {
                 _optional(CONF_DOOR_ENTITY, o): _entity(["binary_sensor", "cover"]),
                 _optional(CONF_DOOR_OPERATOR_ENTITY, o): _entity(),
-                _optional(CONF_BROADCAST_ENTITY, o): _entity(["input_text", "text", "sensor"]),
+                _optional(CONF_BACK_DOOR_ENTITY, o): _entity(["binary_sensor", "cover"]),
+                _optional(CONF_BACK_DOOR_OPERATOR_ENTITY, o): _entity(),
+                _optional(CONF_DOORBELL_ENTITY, o): _entity("binary_sensor"),
                 vol.Required(CONF_BROADCAST_SECONDS, default=o[CONF_BROADCAST_SECONDS]): _number(5, 120, unit="s"),
                 _optional(CONF_THERMOSTAT_ENTITY, o): _entity("climate"),
             }
         )
 
         def apply(data: dict[str, Any]) -> None:
-            for key in (CONF_DOOR_ENTITY, CONF_DOOR_OPERATOR_ENTITY, CONF_BROADCAST_ENTITY, CONF_THERMOSTAT_ENTITY):
+            for key in (
+                CONF_DOOR_ENTITY,
+                CONF_DOOR_OPERATOR_ENTITY,
+                CONF_BACK_DOOR_ENTITY,
+                CONF_BACK_DOOR_OPERATOR_ENTITY,
+                CONF_DOORBELL_ENTITY,
+                CONF_THERMOSTAT_ENTITY,
+            ):
                 o[key] = data.get(key, "")
             o[CONF_BROADCAST_SECONDS] = int(data[CONF_BROADCAST_SECONDS])
 
@@ -846,6 +860,43 @@ class RundownOptionsFlow(OptionsFlow):
         )
 
     # ── View Assist & panel ────────────────────────────────────────────
+    # ── TV & kiosk displays ────────────────────────────────────────────
+    async def async_step_displays(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """List displays paired by QR code and sign out any of them.
+
+        Not an option: signing out happens on submit, without Save.
+        """
+        pairing = self.hass.data.get(DATA_PAIRING)
+        displays = await pairing.async_list() if pairing else []
+        if user_input is not None:
+            for token_id in user_input.get("remove") or []:
+                pairing.remove(token_id)
+            return await self.async_step_init()
+        fields: dict[Any, Any] = {}
+        if displays:
+            fields[vol.Optional("remove", default=[])] = sel.SelectSelector(
+                sel.SelectSelectorConfig(
+                    options=[
+                        sel.SelectOptionDict(
+                            value=d["id"],
+                            label=f"{d['name']} (paired {d['paired_at'][:10]} by {d['paired_by']})",
+                        )
+                        for d in displays
+                    ],
+                    multiple=True,
+                    mode=sel.SelectSelectorMode.LIST,
+                )
+            )
+        return self.async_show_form(
+            step_id="displays",
+            data_schema=vol.Schema(fields),
+            description_placeholders={
+                "pair_url": f"/{PAIR_PANEL_PATH}",
+                "page_url": f"{STATIC_URL}/rundown.html",
+                "count": str(len(displays)),
+            },
+        )
+
     async def async_step_view_assist(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Sidebar panel, View Assist views, sidebar menu and clock background."""
         o = self._o

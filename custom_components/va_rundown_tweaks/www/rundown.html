@@ -533,8 +533,9 @@ body.mode-mobile #wx-cfg-modal { display:none; }
 /* ── HA Alerts — shares its slot with Now Playing, see DEF_LAYOUT.haalerts
    and _updateAlertsVisibility(). Two variants: a persistent door warning
    (reuses the same rgba(var(--danger-rgb)) hazard language as the
-   weather widget's .wx-is-hazard--warn) and a transient broadcast with
-   its own countdown bar, sized to the panel like Now Playing above. ── */
+   weather widget's .wx-is-hazard--warn), and transient doorbell and
+   broadcast alerts with their own countdown bar, sized to the panel like
+   Now Playing above. ── */
 #panel-haalerts .panel-body { padding: 0; }
 .ha-alert { height:100%; box-sizing:border-box; padding: clamp(10px,1.2vw,16px); display:flex; flex-direction:column; justify-content:center; gap:8px; }
 .ha-alert--door { background: rgba(var(--danger-rgb),.14); border-left: 3px solid var(--danger); }
@@ -543,19 +544,11 @@ body.mode-mobile #wx-cfg-modal { display:none; }
 .ha-alert-ic .wx-svg { width:100%; height:100%; position:relative; z-index:1; }
 .ha-alert--door .ha-alert-ic { color: var(--danger); }
 .ha-alert--broadcast .ha-alert-ic { color: var(--text); }
-/* Emphasis arcs — 3 pairs flanking the icon, cycling in as 1 pair, then
-   2, then all 3, then fading out together before the loop restarts. The
-   whole build-up/hold/fade timeline is baked into each tier's own
-   keyframes (not animation-delay, which can't express "once joined,
-   stay joined" across independently-looping animations). */
-.ha-alert-arcs { position:absolute; inset:-55%; width:210%; height:210%; overflow:visible; pointer-events:none; z-index:0; }
-.ha-arc { fill:none; stroke:currentColor; stroke-width:2.5; stroke-linecap:round; opacity:0; }
-.ha-arc-1 { stroke-dasharray:9 66; animation: ha-arc-1 4s ease-in-out infinite; }
-.ha-arc-2 { stroke-dasharray:13 94; animation: ha-arc-2 4s ease-in-out infinite; }
-.ha-arc-3 { stroke-dasharray:16 122; animation: ha-arc-3 4s ease-in-out infinite; }
-@keyframes ha-arc-1 { 0%,8%,85%,100% { opacity:0; } 16%,80% { opacity:1; } }
-@keyframes ha-arc-2 { 0%,25%,85%,100% { opacity:0; } 33%,80% { opacity:1; } }
-@keyframes ha-arc-3 { 0%,45%,85%,100% { opacity:0; } 53%,80% { opacity:1; } }
+.ha-alert--doorbell { background: rgba(var(--text-rgb),.07); border-left: 3px solid var(--text); }
+.ha-alert--doorbell .ha-alert-ic { color: var(--text); }
+/* Emphasis arcs around the icon (.ha-alert-arcs/.ha-arc) are styled by
+   RundownAlertIcons.ARCS_CSS, injected at startup — shared with the
+   clock view's toasts. */
 .ha-alert-body { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
 .ha-alert-title { font-family:var(--font-sans); font-weight:700; font-size:var(--t-sm); color:var(--text); text-transform:uppercase; letter-spacing:.05em; }
 .ha-alert-sub { font-family:var(--font-sans); font-size:var(--t-xs); color:var(--text-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -671,6 +664,7 @@ body.admin .panel:hover { border-color:rgba(255,255,255,.28); }
 body.admin .panel.dragging { cursor:grabbing; opacity:.8; z-index:200; border-color:rgba(255,255,255,.55); box-shadow:0 12px 50px rgba(0,0,0,.8); }
 body.admin #panel-nowplaying { display: flex !important; min-height: 60px; }
 body.admin #panel-haalerts { display: flex !important; min-height: 60px; }
+body.agenda-unavailable:not(.admin) #panel-agenda { display: none !important; }
 /* No persistent "HA Alerts" title bar at runtime — the alert card itself
    already carries its own title (Front Door Open / Broadcast). Only
    shown in admin mode, same as every other panel, so it's identifiable
@@ -730,6 +724,30 @@ body.admin .resize-handle { display:block; }
 .toast { position:fixed; bottom:calc(var(--ticker-h)+10px); left:50%; transform:translateX(-50%); z-index:9999; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18); border-radius:2px; padding:5px 18px; font-family:var(--font-sans); font-size:var(--t-xs); font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:var(--text-dim); backdrop-filter:blur(8px); white-space:nowrap; max-width:90vw; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
 @keyframes fadeUp { from{opacity:0;transform:translateY(4px) translateX(-50%)} to{opacity:1;transform:translateY(0) translateX(-50%)} }
 .toast { animation:fadeUp .25s ease forwards; }
+/* ── Display pairing (TV / kiosk browsers, see connectDisplay()) ── */
+#pair { position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center; padding:5vh 6vw; background:linear-gradient(160deg,#0a0c10 0%,#080909 60%,#050607 100%); color:var(--text); font-family:var(--font-sans); }
+#pair .pair-wrap { display:flex; align-items:center; gap:6vw; width:100%; max-width:1500px; }
+#pair .pair-qr { flex-shrink:0; width:min(52vh,38vw); aspect-ratio:1; background:#fff; border-radius:var(--radius-lg); padding:min(1.6vh,1.4vw); box-shadow:0 12px 48px rgba(0,0,0,.5); }
+#pair .pair-qr svg { width:100%; height:100%; display:block; }
+#pair .pair-info { flex:1; min-width:0; display:flex; flex-direction:column; gap:2.6vh; }
+#pair .pair-brand { font-weight:700; font-size:clamp(14px,2.2vh,24px); letter-spacing:.14em; text-transform:uppercase; color:var(--text-muted); }
+#pair h1 { font-weight:600; font-size:clamp(26px,5.2vh,60px); line-height:1.12; letter-spacing:-.01em; }
+#pair ol { list-style:none; display:flex; flex-direction:column; gap:1.2vh; font-size:clamp(16px,2.9vh,32px); color:var(--text-muted); counter-reset:step; }
+#pair li { display:flex; gap:1.1em; align-items:baseline; }
+#pair li::before { counter-increment:step; content:counter(step); font-family:var(--font-mono); font-weight:600; color:var(--text); }
+#pair .pair-code { font-family:var(--font-mono); font-weight:600; font-size:clamp(34px,8vh,96px); line-height:1; letter-spacing:.1em; color:var(--text); }
+#pair .pair-url { font-family:var(--font-mono); font-size:clamp(12px,2vh,22px); color:var(--text-faint); overflow-wrap:anywhere; }
+#pair .pair-bar { height:3px; border-radius:2px; background:rgba(255,255,255,.1); overflow:hidden; }
+#pair .pair-bar-fill { height:100%; width:100%; background:var(--good); transform-origin:left center; }
+#pair .pair-status { min-height:1.4em; font-size:clamp(14px,2.5vh,28px); color:var(--text-dim); }
+#pair .pair-status.bad { color:var(--danger); }
+#pair.pair--connecting .pair-qr, #pair.pair--connecting ol, #pair.pair--connecting .pair-code,
+#pair.pair--connecting .pair-url, #pair.pair--connecting .pair-bar { display:none; }
+@media (max-aspect-ratio: 1/1) {
+  #pair .pair-wrap { flex-direction:column; text-align:center; }
+  #pair .pair-qr { width:min(64vw,42vh); }
+  #pair li { justify-content:center; }
+}
 @keyframes fi { from{opacity:0;transform:translateY(3px)} to{opacity:1;transform:translateY(0)} }
 .fi { animation:fi .3s ease forwards; }
 @keyframes fo { from{opacity:1;transform:translateY(0)} to{opacity:0;transform:translateY(-4px)} }
@@ -990,125 +1008,121 @@ body.admin #add-widget-menu.open { display:block; animation: awm-pop .16s cubic-
 #mob-app .mw-meta { font-family:var(--font-sans); font-size:var(--t-2xs); color:var(--text-muted); line-height:1.5; }
 #mob-app .mw-hourly { flex-shrink:0; min-height:clamp(54px,12vh,74px); display:grid; grid-template-columns:repeat(5,1fr); gap:clamp(6px,1vw,12px); position:relative; }
 
-/* ── "Broadcast" weather skin — an optional, original local-forecast-
-   broadcast-style layout for the mobile Weather module (Settings →
-   Display & Accessibility → Fullscreen Weather Style). Off by default;
-   when off none of this renders — the module keeps its normal top +
-   hourly + sub-rotate layout above. Deliberately its own brand (badge
-   says "Rundown Weather", not a real network's name or wordmark) and
-   its own copy — an homage to the genre of local-forecast broadcast
-   graphics, not a reproduction of any specific one. Reuses the app's
-   own background photo/blur + design tokens rather than a fake photo,
-   so it stays visually consistent with the rest of Rundown. */
-#mob-app .wx-is { flex:1; min-height:0; display:flex; flex-direction:column; gap:clamp(8px,1.4vh,14px); }
+/* ── Broadcast forecast skin — the IntelliStar theme's weather: a
+   local-forecast-broadcast-style "Forecast" panel cycling Now / Today /
+   Tonight / Beyond, used by the desktop weather widget and the small-
+   screen Weather module (see buildIntelliStarMap()). Deliberately its own
+   brand (the badge says "Rundown Weather", not a real network's name or
+   wordmark): an homage to the genre, not a reproduction of one. */
+.wx-is { flex:1; min-height:0; display:flex; flex-direction:column; gap:clamp(8px,1.4vh,14px); }
 
-#mob-app .wx-is-head { display:flex; align-items:center; gap:clamp(12px,2vw,20px); flex-shrink:0; }
-#mob-app .wx-is-badge {
+.wx-is-head { display:flex; align-items:center; gap:clamp(12px,2vw,20px); flex-shrink:0; }
+.wx-is-badge {
   flex-shrink:0; display:flex; flex-direction:column; justify-content:center;
   padding:clamp(5px,.8vh,8px) clamp(9px,1.2vw,13px);
   background:var(--text); color:var(--ink); border-radius:var(--radius-sm); line-height:1.08;
 }
-#mob-app .wx-is-badge-eyebrow { font-family:var(--font-sans); font-size:clamp(.5rem,.85vh,.62rem); font-weight:600; letter-spacing:.1em; text-transform:uppercase; opacity:.6; }
-#mob-app .wx-is-badge-main { font-family:var(--font-sans); font-size:clamp(.7rem,1.4vh,.92rem); font-weight:800; letter-spacing:.01em; }
-#mob-app .wx-is-city { flex:1; min-width:0; font-family:var(--font-sans); font-weight:700; font-size:clamp(1.2rem,4vh,2rem); letter-spacing:.03em; color:var(--text); text-shadow:var(--shadow-halo); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-#mob-app .wx-is-city:empty { display:none; }
-#mob-app .wx-is-time { flex-shrink:0; font-family:var(--font-mono); font-weight:600; font-size:clamp(1.2rem,4vh,2rem); color:var(--text); letter-spacing:-.02em; }
+.wx-is-badge-eyebrow { font-family:var(--font-sans); font-size:clamp(.5rem,.85vh,.62rem); font-weight:600; letter-spacing:.1em; text-transform:uppercase; opacity:.6; }
+.wx-is-badge-main { font-family:var(--font-sans); font-size:clamp(.7rem,1.4vh,.92rem); font-weight:800; letter-spacing:.01em; }
+.wx-is-city { flex:1; min-width:0; font-family:var(--font-sans); font-weight:700; font-size:clamp(1.2rem,4vh,2rem); letter-spacing:.03em; color:var(--text); text-shadow:var(--shadow-halo); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wx-is-city:empty { display:none; }
+.wx-is-time { flex-shrink:0; font-family:var(--font-mono); font-weight:600; font-size:clamp(1.2rem,4vh,2rem); color:var(--text); letter-spacing:-.02em; }
 
-#mob-app .wx-is-body { flex:1; min-height:0; display:flex; gap:clamp(10px,1.6vw,18px); }
+.wx-is-body { flex:1; min-height:0; display:flex; gap:clamp(10px,1.6vw,18px); }
 
 /* No separate promo/ad panel — every product uses the full card width,
    same as the reference layout (there's never an ad-style column next
    to the forecast content in any of its products). */
-#mob-app .wx-is-panel {
+.wx-is-panel {
   flex:1; min-width:0; display:flex; flex-direction:column; gap:clamp(6px,1vh,10px);
   background:rgba(255,255,255,.045); border:1px solid var(--border); border-radius:var(--radius-md);
   padding:clamp(10px,1.8vh,18px) clamp(14px,2vw,20px);
 }
-#mob-app .wx-is-panel-label { flex-shrink:0; font-family:var(--font-sans); font-size:var(--t-xs); font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--text-muted); }
-#mob-app .wx-is-panel-grid { flex:1; min-height:0; display:flex; flex-direction:column; }
-#mob-app .wx-is-card {
+.wx-is-panel-label { flex-shrink:0; font-family:var(--font-sans); font-size:var(--t-xs); font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--text-muted); }
+.wx-is-panel-grid { flex:1; min-height:0; display:flex; flex-direction:column; }
+.wx-is-card {
   flex:1; min-height:0; display:flex; gap:clamp(14px,2.2vw,26px);
   opacity:0; transform:translateY(10px);
   transition:opacity .32s cubic-bezier(.22,.9,.32,1), transform .32s cubic-bezier(.22,.9,.32,1);
 }
-#mob-app .wx-is-card.show { opacity:1; transform:translateY(0); }
-#mob-app .wx-is-card.leaving { opacity:0; transform:translateY(-8px); transition:opacity .18s ease, transform .18s ease; }
+.wx-is-card.show { opacity:1; transform:translateY(0); }
+.wx-is-card.leaving { opacity:0; transform:translateY(-8px); transition:opacity .18s ease, transform .18s ease; }
 
-#mob-app .wx-is-left { flex-shrink:0; width:clamp(120px,15vw,190px); display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding-right:clamp(10px,1.6vw,18px); border-right:1px solid var(--rule); }
-#mob-app .wx-is-day { font-family:var(--font-sans); font-weight:800; font-size:var(--t-lg); letter-spacing:.03em; color:var(--text); }
-#mob-app .wx-is-cond { display:flex; align-items:center; gap:5px; margin-top:2px; }
-#mob-app .wx-is-cond-ic { font-size:var(--t-icon-sm); display:flex; }
-#mob-app .wx-is-cond-ic .wx-svg { width:1em; height:1em; }
-#mob-app .wx-is-cond-tag { font-family:var(--font-mono); font-size:var(--t-2xs); font-weight:700; letter-spacing:.09em; color:var(--yl); }
-#mob-app .wx-is-temp { font-family:var(--font-mono); font-weight:600; font-size:clamp(2.2rem,7vh,3.6rem); line-height:1; color:var(--text); margin-top:4px; }
-#mob-app .wx-is-temp-unit { font-size:.4em; font-weight:400; color:var(--text-muted); vertical-align:top; }
-#mob-app .wx-is-precip { font-family:var(--font-sans); font-size:var(--t-xs); color:var(--text-muted); margin-top:2px; }
+.wx-is-left { flex-shrink:0; width:clamp(120px,15vw,190px); display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding-right:clamp(10px,1.6vw,18px); border-right:1px solid var(--rule); }
+.wx-is-day { font-family:var(--font-sans); font-weight:800; font-size:var(--t-lg); letter-spacing:.03em; color:var(--text); }
+.wx-is-cond { display:flex; align-items:center; gap:5px; margin-top:2px; }
+.wx-is-cond-ic { font-size:var(--t-icon-sm); display:flex; }
+.wx-is-cond-ic .wx-svg { width:1em; height:1em; }
+.wx-is-cond-tag { font-family:var(--font-mono); font-size:var(--t-2xs); font-weight:700; letter-spacing:.09em; color:var(--yl); }
+.wx-is-temp { font-family:var(--font-mono); font-weight:600; font-size:clamp(2.2rem,7vh,3.6rem); line-height:1; color:var(--text); margin-top:4px; }
+.wx-is-temp-unit { font-size:.4em; font-weight:400; color:var(--text-muted); vertical-align:top; }
+.wx-is-precip { font-family:var(--font-sans); font-size:var(--t-xs); color:var(--text-muted); margin-top:2px; }
 
-#mob-app .wx-is-right { flex:1; min-width:0; display:flex; align-items:center; }
+.wx-is-right { flex:1; min-width:0; display:flex; align-items:center; }
 /* Same idea as .wx-f-text — this description is the only content in a
    fairly tall column, so let it grow with the viewport instead of
    sitting at a fixed small size. */
-#mob-app .wx-is-desc { font-family:var(--font-sans); font-size:clamp(1rem, 0.6rem + 2.6vh, 1.55rem); line-height:1.5; color:var(--text-dim); }
+.wx-is-desc { font-family:var(--font-sans); font-size:clamp(1rem, 0.6rem + 2.6vh, 1.55rem); line-height:1.5; color:var(--text-dim); }
 
 /* "Now" — current-conditions product: a temperature dial (same arc-
    gauge geometry/coloring as the desktop widget's, see renderWeather())
    plus a right-hand condition summary and stat list. */
-#mob-app .wx-is-now { flex:1; min-height:0; display:flex; align-items:center; gap:clamp(16px,2.6vw,32px); }
-#mob-app .wx-is-dial-outer { position:relative; flex-shrink:0; width:clamp(120px,17vh,190px); height:clamp(120px,17vh,190px); display:flex; align-items:center; justify-content:center; }
-#mob-app .wx-is-dial-svg { position:absolute; inset:0; width:100%; height:100%; transform:rotate(135deg); overflow:visible; }
-#mob-app .wx-is-dial-bg { fill:none; stroke:rgba(255,255,255,.06); stroke-width:3.5; }
-#mob-app .wx-is-dial-meter { fill:none; stroke-width:3.5; stroke-linecap:round; transition:all 1.2s cubic-bezier(.4,0,.2,1); }
-#mob-app .wx-is-dial-center { position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; gap:2px; }
-#mob-app .wx-is-dial-ic { font-size:clamp(1.6rem,4.6vh,2.6rem); display:flex; }
-#mob-app .wx-is-dial-ic .wx-svg { width:1em; height:1em; }
-#mob-app .wx-is-dial-temp { font-family:var(--font-mono); font-weight:600; font-size:clamp(1.7rem,5vh,2.8rem); line-height:1; color:var(--text); }
-#mob-app .wx-is-now-right { flex:1; min-width:0; display:flex; flex-direction:column; gap:clamp(8px,1.4vh,14px); }
-#mob-app .wx-is-now-sum { font-family:var(--font-sans); font-weight:700; font-size:clamp(1.2rem,3.4vh,1.9rem); color:var(--text); }
-#mob-app .wx-is-stats { display:flex; flex-direction:column; gap:clamp(4px,.9vh,9px); }
-#mob-app .wx-is-stat { display:flex; align-items:baseline; gap:10px; padding-bottom:clamp(4px,.9vh,9px); border-bottom:1px solid var(--rule); }
-#mob-app .wx-is-stat:last-child { border-bottom:none; padding-bottom:0; }
-#mob-app .wx-is-stat-label { font-family:var(--font-sans); font-size:var(--t-xs); font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--text-faint); width:6.5em; flex-shrink:0; }
-#mob-app .wx-is-stat-val { font-family:var(--font-mono); font-size:clamp(.95rem,2.4vh,1.3rem); color:var(--text-dim); }
+.wx-is-now { flex:1; min-height:0; display:flex; align-items:center; gap:clamp(16px,2.6vw,32px); }
+.wx-is-dial-outer { position:relative; flex-shrink:0; width:clamp(120px,17vh,190px); height:clamp(120px,17vh,190px); display:flex; align-items:center; justify-content:center; }
+.wx-is-dial-svg { position:absolute; inset:0; width:100%; height:100%; transform:rotate(135deg); overflow:visible; }
+.wx-is-dial-bg { fill:none; stroke:rgba(255,255,255,.06); stroke-width:3.5; }
+.wx-is-dial-meter { fill:none; stroke-width:3.5; stroke-linecap:round; transition:all 1.2s cubic-bezier(.4,0,.2,1); }
+.wx-is-dial-center { position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; gap:2px; }
+.wx-is-dial-ic { font-size:clamp(1.6rem,4.6vh,2.6rem); display:flex; }
+.wx-is-dial-ic .wx-svg { width:1em; height:1em; }
+.wx-is-dial-temp { font-family:var(--font-mono); font-weight:600; font-size:clamp(1.7rem,5vh,2.8rem); line-height:1; color:var(--text); }
+.wx-is-now-right { flex:1; min-width:0; display:flex; flex-direction:column; gap:clamp(8px,1.4vh,14px); }
+.wx-is-now-sum { font-family:var(--font-sans); font-weight:700; font-size:clamp(1.2rem,3.4vh,1.9rem); color:var(--text); }
+.wx-is-stats { display:flex; flex-direction:column; gap:clamp(4px,.9vh,9px); }
+.wx-is-stat { display:flex; align-items:baseline; gap:10px; padding-bottom:clamp(4px,.9vh,9px); border-bottom:1px solid var(--rule); }
+.wx-is-stat:last-child { border-bottom:none; padding-bottom:0; }
+.wx-is-stat-label { font-family:var(--font-sans); font-size:var(--t-xs); font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--text-faint); width:6.5em; flex-shrink:0; }
+.wx-is-stat-val { font-family:var(--font-mono); font-size:clamp(.95rem,2.4vh,1.3rem); color:var(--text-dim); }
 #mob-app .wx-thermo { margin-top:clamp(8px,1.4vh,14px); padding-top:clamp(8px,1.4vh,14px); font-size:clamp(1.1rem,2.8vh,1.5rem); gap:8px; }
 #mob-app .wx-thermo-label { font-size:var(--t-xs); }
 
 /* "Beyond" — an actual multi-day grid instead of a single sentence, now
    that the full card width is available. */
-#mob-app .wx-is-card.wx-is-beyond { flex-direction:column; gap:clamp(6px,1.2vh,12px); }
-#mob-app .wx-is-beyond-head { flex-shrink:0; font-family:var(--font-sans); font-weight:700; font-size:var(--t-lg); color:var(--text); }
-#mob-app .wx-is-days { flex:1; min-height:0; display:flex; gap:clamp(4px,1vw,10px); }
-#mob-app .wx-is-day-col { flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:clamp(4px,.8vh,8px); padding:clamp(8px,1.4vh,14px) 2px; background:rgba(255,255,255,.03); border:1px solid var(--rule); border-radius:var(--radius-sm); }
-#mob-app .wx-is-day-name { font-family:var(--font-sans); font-weight:700; font-size:var(--t-sm); letter-spacing:.04em; color:var(--text); }
-#mob-app .wx-is-day-ic { font-size:clamp(1.3rem,3.4vh,2rem); display:flex; }
-#mob-app .wx-is-day-ic .wx-svg { width:1em; height:1em; }
-#mob-app .wx-is-day-hi { font-family:var(--font-mono); font-weight:600; font-size:clamp(1rem,2.6vh,1.4rem); color:var(--hi); }
-#mob-app .wx-is-day-lo { font-family:var(--font-mono); font-size:clamp(.85rem,2.2vh,1.15rem); color:var(--lo); }
-#mob-app .wx-is-day-pr { font-family:var(--font-mono); font-size:var(--t-xs); color:var(--text-faint); }
+.wx-is-card.wx-is-beyond { flex-direction:column; gap:clamp(6px,1.2vh,12px); }
+.wx-is-beyond-head { flex-shrink:0; font-family:var(--font-sans); font-weight:700; font-size:var(--t-lg); color:var(--text); }
+.wx-is-days { flex:1; min-height:0; display:flex; gap:clamp(4px,1vw,10px); }
+.wx-is-day-col { flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:clamp(4px,.8vh,8px); padding:clamp(8px,1.4vh,14px) 2px; background:rgba(255,255,255,.03); border:1px solid var(--rule); border-radius:var(--radius-sm); }
+.wx-is-day-name { font-family:var(--font-sans); font-weight:700; font-size:var(--t-sm); letter-spacing:.04em; color:var(--text); }
+.wx-is-day-ic { font-size:clamp(1.3rem,3.4vh,2rem); display:flex; }
+.wx-is-day-ic .wx-svg { width:1em; height:1em; }
+.wx-is-day-hi { font-family:var(--font-mono); font-weight:600; font-size:clamp(1rem,2.6vh,1.4rem); color:var(--hi); }
+.wx-is-day-lo { font-family:var(--font-mono); font-size:clamp(.85rem,2.2vh,1.15rem); color:var(--lo); }
+.wx-is-day-pr { font-family:var(--font-mono); font-size:var(--t-xs); color:var(--text-faint); }
 
-#mob-app .wx-is-hazard {
+.wx-is-hazard {
   flex-shrink:0; display:flex; align-items:center; gap:10px;
   padding:clamp(5px,.9vh,9px) clamp(10px,1.4vw,16px);
   background:rgba(255,255,255,.05); border:1px solid var(--rule); border-radius:var(--radius-sm);
 }
-#mob-app .wx-is-hazard--warn { background:rgba(var(--danger-rgb),.16); border-color:rgba(var(--danger-rgb),.35); }
-#mob-app .wx-is-hazard-tag { flex-shrink:0; font-family:var(--font-sans); font-size:var(--t-2xs); font-weight:800; letter-spacing:.09em; padding:2px 7px; border-radius:2px; background:rgba(255,255,255,.12); color:var(--text); }
-#mob-app .wx-is-hazard--warn .wx-is-hazard-tag { background:var(--danger); color:var(--ink); }
-#mob-app .wx-is-hazard-msg { min-width:0; font-family:var(--font-sans); font-size:var(--t-xs); color:var(--text-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.wx-is-hazard--warn { background:rgba(var(--danger-rgb),.16); border-color:rgba(var(--danger-rgb),.35); }
+.wx-is-hazard-tag { flex-shrink:0; font-family:var(--font-sans); font-size:var(--t-2xs); font-weight:800; letter-spacing:.09em; padding:2px 7px; border-radius:2px; background:rgba(255,255,255,.12); color:var(--text); }
+.wx-is-hazard--warn .wx-is-hazard-tag { background:var(--danger); color:var(--ink); }
+.wx-is-hazard-msg { min-width:0; font-family:var(--font-sans); font-size:var(--t-xs); color:var(--text-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
-#mob-app .wx-is-tabs { flex-shrink:0; display:flex; align-items:center; gap:clamp(14px,2.2vw,26px); }
-#mob-app .wx-is-tab-ic { flex-shrink:0; font-size:var(--t-icon-sm); color:var(--text-faint); display:flex; }
-#mob-app .wx-is-tab-ic .wx-svg { width:1em; height:1em; }
-#mob-app .wx-is-tab { flex:1; min-width:0; display:flex; align-items:center; gap:7px; opacity:.5; transition:opacity .3s ease; }
-#mob-app .wx-is-tab.active { opacity:1; }
-#mob-app .wx-is-tab-label { font-family:var(--font-sans); font-size:var(--t-sm); font-weight:600; color:var(--text); }
+.wx-is-tabs { flex-shrink:0; display:flex; align-items:center; gap:clamp(14px,2.2vw,26px); }
+.wx-is-tab-ic { flex-shrink:0; font-size:var(--t-icon-sm); color:var(--text-faint); display:flex; }
+.wx-is-tab-ic .wx-svg { width:1em; height:1em; }
+.wx-is-tab { flex:1; min-width:0; display:flex; align-items:center; gap:7px; opacity:.5; transition:opacity .3s ease; }
+.wx-is-tab.active { opacity:1; }
+.wx-is-tab-label { font-family:var(--font-sans); font-size:var(--t-sm); font-weight:600; color:var(--text); }
 /* Progress itself lives on the main #mob-progress bar now (one segment
    per tab) — this dot is just a lightweight "which tab is active" cue. */
-#mob-app .wx-is-tab-dot { flex-shrink:0; width:5px; height:5px; border-radius:50%; background:rgba(255,255,255,.25); transition:background .3s ease, transform .3s ease; }
-#mob-app .wx-is-tab.active .wx-is-tab-dot { background:var(--text); transform:scale(1.3); }
+.wx-is-tab-dot { flex-shrink:0; width:5px; height:5px; border-radius:50%; background:rgba(255,255,255,.25); transition:background .3s ease, transform .3s ease; }
+.wx-is-tab.active .wx-is-tab-dot { background:var(--text); transform:scale(1.3); }
 
-/* The standard heading ("WEATHER") is redundant once the Broadcast
+/* The standard heading ("WEATHER") is redundant once the broadcast
    header (city/time/badge) is showing — hide it only for that slide. */
-body.wx-is-mode #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:none; }
+body.theme-is #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:none; }
 
 /* ── Weather sub-slides — every product (Next 12 Hours, 5-Day, Almanac,
    Moon, Sun...) is shown in full every time the Weather module comes up,
@@ -1156,6 +1170,21 @@ body.wx-is-mode #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:no
 #mob-app .f-hi { color:var(--hi); min-width:clamp(34px,3.4vw,46px); font-weight:500; flex-shrink:0; }
 #mob-app .f-lo { color:var(--lo); min-width:clamp(34px,3.4vw,46px); flex-shrink:0; }
 #mob-app .f-pr { color:var(--text-faint); font-size:var(--t-xs); margin-left:auto; flex-shrink:0; }
+#mob-app .f5 { flex:1; min-height:0; display:flex; flex-direction:column; }
+#mob-app .f5-row { flex:1; min-height:0; display:grid; align-items:center; column-gap:clamp(10px,1.6vw,20px);
+  grid-template-columns: 4.2em 1.6em 4.4em 2.6em 1fr 2.6em;
+  border-bottom:1px solid var(--divider); font-family:var(--font-mono); font-size:clamp(.95rem, .55rem + 2.3vh, 1.35rem); }
+#mob-app .f5-row:last-child { border-bottom:none; }
+#mob-app .f5-day { font-family:var(--font-sans); font-weight:600; color:var(--text); }
+#mob-app .f5-ic { display:flex; justify-content:center; font-size:1.25em; }
+#mob-app .f5-ic .wx-svg { width:1em; height:1em; }
+#mob-app .f5-pr { display:inline-flex; align-items:center; gap:4px; color:#8ec5ff; font-size:.85em; }
+#mob-app .f5-pr.low { color:var(--text-faint); }
+#mob-app .f5-pr .wx-svg { width:.85em; height:.85em; }
+#mob-app .f5-lo { color:var(--text-muted); text-align:right; }
+#mob-app .f5-hi { color:var(--hi); font-weight:600; }
+#mob-app .f5-bar { position:relative; height:5px; border-radius:3px; background:rgba(255,255,255,.08); }
+#mob-app .f5-fill { position:absolute; top:0; bottom:0; border-radius:3px; filter:saturate(.45) brightness(.92); opacity:.7; }
 
 /* Climate Almanac range track — same design as rundown.html's, reusing
    its exact --lo/--hi/--text token gradient. */
@@ -1318,7 +1347,7 @@ body.wx-is-mode #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:no
    in from 55% to 38% of the icon box so the decoration stops spilling
    past the card's left edge and into the title. */
 #mob-app .ha-alert { flex:1; min-width:0; padding:clamp(14px,2.6vh,24px) clamp(18px,2.4vw,28px); gap:clamp(10px,1.6vh,16px); }
-#mob-app .ha-alert--door { border-left-width:4px; }
+#mob-app .ha-alert--door, #mob-app .ha-alert--doorbell { border-left-width:4px; }
 #mob-app .ha-alert-row { gap:clamp(22px,3vw,34px); }
 #mob-app .ha-alert-ic { width:clamp(48px,8vh,72px); height:clamp(48px,8vh,72px); margin-left:clamp(2px,.6vw,6px); }
 #mob-app .ha-alert-arcs { inset:-38%; width:176%; height:176%; }
@@ -1364,6 +1393,301 @@ body.wx-is-mode #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:no
 #mob-app .t-dot { width:3px; height:3px; border-radius:50%; background:rgba(255,255,255,.3); flex-shrink:0; }
 
 #mob-app .fi { animation:fi .3s ease forwards; }
+
+/* ══════════════════════════════════════════════════════════════════
+   THEME: Royal Caribbean — styled after a cruise ship's stateroom info
+   channel: sky-blue screen, navy-capped stat cards down the left with a
+   compass rose, the date and time top-right, a framed picture (the
+   photo slideshow here, a satellite map on the ship) and a navy band
+   along the bottom. Everything is scoped to body.theme-rc; the frame
+   geometry below is measured from the channel's own layout.
+   ══════════════════════════════════════════════════════════════════ */
+body.theme-rc {
+  --rc-font: 'Montserrat', 'Gotham', 'Helvetica Neue', Arial, sans-serif;
+  --rc-navy: #0a1d6b;
+  --rc-card: linear-gradient(180deg, rgba(196,232,252,.62) 0%, rgba(160,214,248,.55) 100%);
+  --rc-top: 13.7vh;          /* frame top */
+  --rc-left: 20.3vw;         /* frame left */
+  --rc-right: 2.6vw;         /* frame right */
+  --rc-band: 9vh;            /* bottom band height */
+  --rc-gap: .7vh;            /* frame bottom to band */
+  --font-sans: var(--rc-font);
+  --text: #ffffff;
+  --text-rgb: 255,255,255;
+  --text-muted: rgba(235,245,255,.88);
+  --text-dim: rgba(226,240,255,.82);
+  --text-faint: rgba(214,232,255,.74);
+  --hi: #ffffff;
+  --lo: rgba(214,232,255,.74);
+  --surface: rgba(255,255,255,.08);
+  --surface-2: rgba(255,255,255,.12);
+  --surface-3: rgba(255,255,255,.16);
+  --border: transparent;
+  --rule: rgba(255,255,255,.22);
+  --rule-mid: rgba(255,255,255,.3);
+  --divider: rgba(255,255,255,.14);
+  --good: #8fe3ff;
+  --good-rgb: 143,227,255;
+  --shadow-halo: 0 1px 2px rgba(0,18,64,.55);
+  --radius-md: 8px;
+  --radius-lg: 8px;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #63caf3 0%, #4eaef0 42%, #3c85e7 100%);
+}
+
+/* The framed picture: photos play inside the frame instead of full screen. */
+body.theme-rc:not(.mode-mobile) #bg-stage,
+body.theme-rc:not(.mode-mobile) #bg-scrim {
+  top: var(--rc-top); left: var(--rc-left); right: var(--rc-right);
+  bottom: calc(var(--rc-band) + var(--rc-gap));
+}
+body.theme-rc:not(.mode-mobile) #bg-stage { background: #0b1830; box-shadow: 0 6px 30px rgba(0,30,90,.35); }
+body.theme-rc:not(.mode-mobile) #bg-scrim { background: rgba(0,12,40,.22); box-shadow: none; }
+body.theme-rc:not(.mode-mobile) #app {
+  padding: var(--rc-top) var(--rc-right) calc(var(--rc-band) + var(--rc-gap)) var(--rc-left);
+  /* The frame is ~77% of the screen the layout was designed for, so the
+     widgets' type is scaled to match; numbers stay in the monospaced font
+     their fixed-width columns (train minutes, car counts) are sized for. */
+  --rc-type: .88;
+  --t-2xs:  clamp(calc(0.48rem*var(--text-scale) * var(--rc-type)), calc((0.40rem + 0.42vw)*var(--text-scale) * var(--rc-type)), calc(0.63rem*var(--text-scale) * var(--rc-type)));
+  --t-xs:   clamp(calc(0.55rem*var(--text-scale) * var(--rc-type)), calc((0.45rem + 0.55vw)*var(--text-scale) * var(--rc-type)), calc(0.75rem*var(--text-scale) * var(--rc-type)));
+  --t-sm:   clamp(calc(0.65rem*var(--text-scale) * var(--rc-type)), calc((0.52rem + 0.65vw)*var(--text-scale) * var(--rc-type)), calc(0.90rem*var(--text-scale) * var(--rc-type)));
+  --t-base: clamp(calc(0.75rem*var(--text-scale) * var(--rc-type)), calc((0.60rem + 0.75vw)*var(--text-scale) * var(--rc-type)), calc(1.05rem*var(--text-scale) * var(--rc-type)));
+  --t-lg:   clamp(calc(0.90rem*var(--text-scale) * var(--rc-type)), calc((0.70rem + 1.00vw)*var(--text-scale) * var(--rc-type)), calc(1.30rem*var(--text-scale) * var(--rc-type)));
+  --t-xl:   clamp(calc(1.10rem*var(--text-scale) * var(--rc-type)), calc((0.80rem + 1.50vw)*var(--text-scale) * var(--rc-type)), calc(1.80rem*var(--text-scale) * var(--rc-type)));
+  --t-2xl:  clamp(calc(1.60rem*var(--text-scale) * var(--rc-type)), calc((1.00rem + 3.00vw)*var(--text-scale) * var(--rc-type)), calc(3.50rem*var(--text-scale) * var(--rc-type)));
+  --t-hero: clamp(calc(2.80rem*var(--text-scale) * var(--rc-type)), calc((1.50rem + 6.50vw)*var(--text-scale) * var(--rc-type)), calc(7.00rem*var(--text-scale) * var(--rc-type)));
+  --t-wx-temp:  clamp(calc(1.4rem*var(--text-scale) * var(--rc-type)), calc(2.4vw*var(--text-scale) * var(--rc-type)), calc(3rem*var(--text-scale) * var(--rc-type)));   /* current-conditions temp + its icon */
+  --t-icon-sm:  clamp(calc(0.75rem*var(--text-scale) * var(--rc-type)), calc(1.1vw*var(--text-scale) * var(--rc-type)), calc(1.2rem*var(--text-scale) * var(--rc-type))); /* small forecast pictograms */
+}
+
+/* Date/time and branding replace the clock and logo widgets. */
+body.theme-rc:not(.mode-mobile) #panel-logo,
+body.theme-rc:not(.mode-mobile) #panel-clock { display: none !important; }
+
+/* Widgets become the channel's cards: navy title strip over blue glass. */
+body.theme-rc .panel {
+  background: rgba(10,46,140,.58);
+  border: 0;
+  border-radius: 8px;
+  box-shadow: 0 4px 18px rgba(0,16,60,.28);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+body.theme-rc .panel::before { display: none; }
+body.theme-rc .panel-head {
+  background: var(--rc-navy);
+  border-bottom: 0;
+  padding: .55vh .8vw;
+}
+body.theme-rc .panel-label {
+  font-family: var(--rc-font);
+  font-size: var(--t-sm);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #fff;
+}
+body.theme-rc .panel-label::after { display: none; }
+/* Widgets are narrower inside the frame: let Metro rows follow the panel
+   width (a table sizes to its content) and shorten long destinations
+   rather than pushing the minutes off the edge. */
+body.theme-rc .metro-table { display: block; }
+body.theme-rc .td-dest { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── Chrome: logo, date/time, stat cards, compass ── */
+#rc-chrome { display: none; }
+body.theme-rc:not(.mode-mobile) #rc-chrome {
+  display: block; position: fixed; inset: 0; z-index: 3; pointer-events: none;
+  font-family: var(--rc-font); color: #fff;
+}
+#rc-logo {
+  position: absolute; left: 2vw; top: 3.6vh; width: 4.8vw; height: 9vh;
+  pointer-events: auto; cursor: default;
+}
+#rc-logo svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 1px 2px rgba(0,30,90,.35)); }
+#rc-datetime {
+  position: absolute; right: var(--rc-right); top: 8vh; transform: translateY(-50%);
+  font-size: 2.9vh; font-weight: 500; letter-spacing: .01em; white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0,30,90,.3);
+}
+#rc-side {
+  position: absolute; left: 2.2vw; width: 15vw; top: var(--rc-top);
+  display: flex; flex-direction: column; gap: 3.3vh;
+}
+.rc-card { border-radius: 8px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,30,90,.18); }
+.rc-card-h {
+  background: var(--rc-navy); padding: .45vh .55vw;
+  font-size: 2.15vh; font-weight: 500; line-height: 1.25;
+}
+.rc-card-b {
+  background: var(--rc-card); padding: 1.1vh .6vw;
+  text-align: center; font-size: 2.95vh; font-weight: 500; line-height: 1.55;
+  text-shadow: 0 1px 2px rgba(0,40,110,.35);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rc-card-b small { display: block; font-size: 2.3vh; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; }
+#rc-compass { align-self: center; width: 21.5vh; height: 21.5vh; margin-top: 1vh; }
+#rc-compass svg { width: 100%; height: 100%; display: block; overflow: visible; }
+#rc-rose { transition: transform 1.2s cubic-bezier(.4,0,.2,1); transform-origin: 50px 50px; }
+
+/* ── Bottom band: sunset at home, then the news ticker ── */
+body.theme-rc:not(.mode-mobile) #ticker-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; height: var(--rc-band);
+  background: linear-gradient(90deg, #0a1d6b 0%, #0d2a8c 40%, #1748bd 75%, #2466d6 100%);
+  border-top: 0;
+}
+body.theme-rc:not(.mode-mobile) #ticker-bar::before { background: rgba(140,200,255,.35); }
+body.theme-rc #tick-logo-slot,
+body.theme-rc #tick-label-slot { display: none; }
+#rc-sunset { display: none; }
+body.theme-rc:not(.mode-mobile) #rc-sunset {
+  display: flex; align-items: center; flex-shrink: 0;
+  padding: 0 2.2vw 0 calc(var(--rc-left) + .3vw);
+  font-family: var(--rc-font); font-size: 2.9vh; font-weight: 600; color: #fff; white-space: nowrap;
+}
+body.theme-rc #rc-sunset:empty { display: none; }
+body.theme-rc .t-item { font-family: var(--rc-font); font-size: 2.6vh; font-weight: 500; color: #fff; }
+body.theme-rc .t-dot { background: rgba(255,255,255,.55); }
+
+/* ── Small-screen layout: same palette and cards ── */
+body.theme-rc.mode-mobile #bg-scrim { background: linear-gradient(180deg, rgba(40,140,230,.30), rgba(10,40,130,.45)); box-shadow: none; }
+body.theme-rc #mob-app .mob-slide { background: rgba(10,46,140,.55); border: 0; }
+body.theme-rc #mob-app .mc-heading {
+  background: var(--rc-navy); color: #fff; letter-spacing: 0; text-transform: none; font-weight: 500;
+  font-size: var(--t-sm); padding: .6vh 1vw; margin: 0 0 clamp(8px,1.4vh,14px); border-radius: 6px; border: 0;
+}
+body.theme-rc #mob-app .mc-heading::after { display: none; }
+body.theme-rc #mob-app #bottom-bar { background: linear-gradient(90deg, #0a1d6b 0%, #0d2a8c 40%, #1748bd 75%, #2466d6 100%); }
+body.theme-rc #mob-app #bb-status { background: rgba(255,255,255,.06); border-right-color: rgba(255,255,255,.15); }
+
+/* ══════════════════════════════════════════════════════════════════
+   THEME: IntelliStar — styled after local-forecast broadcast graphics:
+   frosted blue-grey panels under a light-blue title strip, white
+   title-case labels in a highway-gothic face (Overpass), light-weight
+   big numbers, and a blue lower bar for the ticker. The weather widget
+   becomes the broadcast forecast skin (.wx-is, above). Scoped to
+   body.theme-is.
+   ══════════════════════════════════════════════════════════════════ */
+body.theme-is {
+  --is-font: 'Overpass', 'Interstate', 'Helvetica Neue', Arial, sans-serif;
+  --is-strip: linear-gradient(180deg, rgba(166,208,236,.93) 0%, rgba(134,186,224,.9) 100%);
+  --is-body: rgba(74,100,140,.5);
+  --is-bar: linear-gradient(180deg, #2f68b8 0%, #1d4b93 55%, #163c7a 100%);
+  --font-sans: var(--is-font);
+  --text: #ffffff;
+  --text-rgb: 255,255,255;
+  --text-muted: rgba(240,246,252,.9);
+  --text-dim: rgba(232,240,250,.85);
+  --text-faint: rgba(222,234,248,.76);
+  --hi: #ffffff;
+  --lo: rgba(222,234,248,.76);
+  --border: transparent;
+  --rule: rgba(255,255,255,.28);
+  --rule-mid: rgba(255,255,255,.35);
+  --divider: rgba(255,255,255,.16);
+  --shadow-halo: 0 1px 2px rgba(10,25,55,.55);
+  --radius-md: 4px;
+  --radius-lg: 4px;
+}
+body.theme-is #bg-scrim {
+  background: linear-gradient(180deg, rgba(18,40,80,.30) 0%, rgba(14,32,70,.42) 60%, rgba(10,24,56,.6) 100%);
+  box-shadow: none;
+}
+
+/* Panels: light-blue title strip over frosted blue-grey glass. */
+body.theme-is .panel {
+  background: var(--is-body);
+  border: 0;
+  border-radius: 4px;
+  box-shadow: 0 4px 18px rgba(5,15,40,.3);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+body.theme-is .panel::before { display: none; }
+body.theme-is .panel-head { background: var(--is-strip); border-bottom: 0; padding: .45vh .8vw; }
+body.theme-is .panel-label {
+  font-family: var(--is-font); font-size: var(--t-base); font-weight: 400;
+  letter-spacing: 0; text-transform: none; color: #fff;
+  text-shadow: 0 1px 2px rgba(20,60,110,.35);
+}
+body.theme-is .panel-label::after { display: none; }
+
+/* Clock in the broadcast face: light numerals. */
+body.theme-is #clock-hm, body.theme-is #clock-sec, body.theme-is #mob-app #mob-clock-hm {
+  font-family: var(--is-font); font-weight: 300; font-variant-numeric: tabular-nums;
+}
+body.theme-is #clock-date { font-family: var(--is-font); letter-spacing: .04em; }
+
+/* Ticker: the blue lower bar, with the label on a light strip. */
+body.theme-is #ticker-bar { background: var(--is-bar); border-top: 0; }
+body.theme-is #ticker-bar::before { background: rgba(170,212,240,.55); }
+body.theme-is #tick-logo-slot { border-right: 0; }
+body.theme-is #tick-label-slot { background: var(--is-strip); border-right: 0; }
+body.theme-is #tick-label-slot span { color: #fff; letter-spacing: .02em; text-transform: none; font-weight: 600; }
+body.theme-is .t-item { font-family: var(--is-font); color: #fff; }
+
+/* ── Forecast skin in the broadcast look (matches the reference panel) ── */
+body.theme-is .wx-is-panel {
+  background: var(--is-body); border: 0; border-radius: 4px; padding: 0; gap: 0; overflow: hidden;
+}
+body.theme-is .wx-is-panel-label {
+  background: var(--is-strip); padding: .5vh 1vw; color: #fff;
+  font-family: var(--is-font); font-size: var(--t-lg); font-weight: 400; letter-spacing: 0; text-transform: none;
+}
+body.theme-is .wx-is-panel-grid { padding: clamp(10px,1.8vh,18px) clamp(12px,1.6vw,20px); }
+body.theme-is .wx-is-left {
+  align-items: center; text-align: center; gap: .4vh;
+  border-right: 2px solid rgba(255,255,255,.45);
+}
+body.theme-is .wx-is-day { font-family: var(--is-font); font-weight: 700; letter-spacing: 0; }
+body.theme-is .wx-is-cond { justify-content: center; }
+body.theme-is .wx-is-cond-ic { font-size: clamp(1.4rem,4vh,2.2rem); }
+body.theme-is .wx-is-cond-tag { display: none; }
+body.theme-is .wx-is-temp {
+  font-family: var(--is-font); font-weight: 300; font-size: clamp(2.6rem,9vh,4.6rem); line-height: 1;
+}
+body.theme-is .wx-is-temp-unit { display: none; }
+body.theme-is .wx-is-precip { font-family: var(--is-font); font-size: var(--t-base); color: #fff; line-height: 1.2; }
+body.theme-is .wx-is-desc { font-family: var(--is-font); color: #fff; line-height: 1.35; }
+body.theme-is .wx-is-right { align-items: flex-start; }
+body.theme-is .wx-is-dial-temp, body.theme-is .wx-is-day-hi, body.theme-is .wx-is-day-lo { font-family: var(--is-font); font-weight: 300; }
+body.theme-is .wx-is-day-col { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.18); }
+body.theme-is .wx-is-tab-label { font-family: var(--is-font); }
+body.theme-is .wx-is-stat-label { font-family: var(--is-font); letter-spacing: .02em; text-transform: none; font-size: var(--t-sm); }
+body.theme-is .wx-is-stat-val { font-family: var(--is-font); color: #fff; }
+
+/* Desktop widget: the panel's own title strip replaces the skin's header
+   and label, and a narrow widget stacks the day column over the text. */
+.wx-is--desk { flex: 1; min-height: 0; container-type: inline-size; }
+.wx-is--desk .wx-is-head, .wx-is--desk .wx-is-panel-label { display: none; }
+body.theme-is .wx-is--desk .wx-is-panel { background: none; border-radius: 0; }
+body.theme-is .wx-is--desk .wx-is-panel-grid { padding: .6vh 0 0; }
+.wx-is-progress { flex-shrink: 0; height: 2px; border-radius: 1px; background: rgba(255,255,255,.18); overflow: hidden; }
+.wx-is-progress-fill { height: 100%; width: 100%; background: #fff; transform-origin: left center; transform: scaleX(0); }
+@container (max-width: 460px) {
+  .wx-is--desk .wx-is-card:not(.wx-is-beyond) { flex-direction: column; gap: 1.4vh; }
+  body .wx-is--desk .wx-is-left {
+    width: auto; padding: 0 0 1.4vh; border-right: 0; border-bottom: 2px solid rgba(255,255,255,.45);
+  }
+  .wx-is--desk .wx-is-right { align-items: flex-start; }
+  .wx-is--desk .wx-is-now { flex-direction: column; align-items: stretch; }
+  .wx-is--desk .wx-is-dial-outer { align-self: center; }
+  .wx-is--desk .wx-is-days { flex-wrap: wrap; }
+  .wx-is--desk .wx-is-day-col { flex: 1 1 28%; }
+}
+
+/* ── Small-screen layout ── */
+body.theme-is #mob-app .mob-slide { background: var(--is-body); border: 0; }
+body.theme-is #mob-app .mc-heading {
+  background: var(--is-strip); color: #fff; letter-spacing: 0; text-transform: none; font-weight: 400;
+  font-size: var(--t-base); padding: .6vh 1vw; margin: 0 0 clamp(8px,1.4vh,14px); border-radius: 4px; border: 0;
+}
+body.theme-is #mob-app .mc-heading::after { display: none; }
+body.theme-is #mob-app #bottom-bar { background: var(--is-bar); }
+body.theme-is #mob-app #bb-status { background: rgba(255,255,255,.08); border-right-color: rgba(170,212,240,.35); }
+body.theme-is #mob-app .wx-is-time { font-family: var(--is-font); font-weight: 300; }
+body.theme-is #mob-app .wx-is-city { font-family: var(--is-font); }
 </style>
 
 </head>
@@ -1408,7 +1732,7 @@ body.wx-is-mode #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:no
       <div class="panel" id="panel-agenda" data-panel="agenda">
         <div class="resize-handle"></div>
         <button class="panel-del-btn" title="Remove widget" onclick="event.stopPropagation(); removeWidget(this.closest('.panel').dataset.panel)">×</button>
-        <div class="panel-head"><span class="panel-label">Agenda</span></div>
+        <div class="panel-head" onclick="_agendaDiagTap()"><span class="panel-label">Agenda</span></div>
         <div class="panel-body"><div id="agenda-body"></div></div>
       </div>
 
@@ -1557,11 +1881,14 @@ body.wx-is-mode #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:no
 </div>
 
 <script src="rundown-wx-icons.js"></script>
+<script src="rundown-alert-icons.js"></script>
 <script>
 'use strict';
 
 // Shared weather icons (rundown-wx-icons.js): animation classes for them.
 document.head.insertAdjacentHTML('beforeend', `<style id="rundown-wx-icon-css">${RundownWxIcons.CSS}</style>`);
+// Shared HA alert icons (rundown-alert-icons.js): the emphasis-arc animation.
+document.head.insertAdjacentHTML('beforeend', `<style id="rundown-alert-icon-css">${RundownAlertIcons.ARCS_CSS}</style>`);
 
 // ── Admin mode: tap RUNDOWN logo 5× within 3 seconds ────────────
 const DEF_WX_SLIDES = [
@@ -1637,11 +1964,12 @@ let CFG = {
   broadcastSeconds:15, mobileBreakpoint:600, loadFonts:true,
   isAdmin:false, configHash:'',
   haFrontDoorEntity:'', haFrontDoorOperatorEntity:'',
-  haBroadcastEntity:'',
+  haBackDoorEntity:'', haBackDoorOperatorEntity:'',
+  haDoorbellEntity:'',
   haThermostatEntity:'',
   textScale: 1,
   textShadowEnabled: true,
-  wxIntelliStar: false,
+  theme: 'rundown',
   wxCityName: '',
   gridCols: 16,
   gridRows: 10,
@@ -1686,6 +2014,7 @@ let HIDDEN_WIDGETS = ['scripture','todo','nowplaying','haalerts'];
 // page kept in rundown-config.json: states come from hass.states with no
 // polling round-trip, and every request runs as the viewing user.
 function findHass() {
+  if (_standaloneHass) return _standaloneHass;
   let w = window;
   for (let i = 0; i < 6; i++) {
     try {
@@ -1714,6 +2043,354 @@ function HA() {
   return hass;
 }
 function haWS(msg) { return HA().callWS(msg); }
+
+// ── Standalone displays (smart TVs, Fire TV) ─────────────────────────
+// Opened directly in a TV browser there is no Home Assistant frontend to
+// borrow `hass` from. The display pairs by QR code instead (see
+// pairing.py): it gets a long-lived token for the "Rundown Display" user,
+// keeps it in localStorage and talks to Home Assistant over its own
+// websocket through DisplayHass, which offers the slice of `hass` this page
+// uses. Embedded copies (panel, card, View Assist) never take this path.
+const DISPLAY_TOKEN_KEY = 'va_rundown_tweaks_display_token';
+const PAIR_API = '/api/va_rundown_tweaks/pair';
+let _standaloneHass = null;
+
+function isTopLevel() {
+  try { return window.top === window; } catch { return false; }
+}
+function _storageGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
+function _storageSet(key, value) { try { localStorage.setItem(key, value); } catch {} }
+function _storageRemove(key) { try { localStorage.removeItem(key); } catch {} }
+
+const _isoTime = t => new Date(t * 1000).toISOString();
+
+class DisplayHass {
+  constructor(token) {
+    this.token = token;
+    this.states = {};
+    this.entities = {};
+    this.connection = this;
+    this._ws = null;
+    this._nextId = 1;
+    this._pending = new Map();   // id -> { resolve, reject }
+    this._subs = new Map();      // id -> subscription
+    this._subList = new Set();   // live subscriptions, re-sent after a reconnect
+    this._retry = 0;
+    this._freshStates = false;
+  }
+
+  // Resolves once authenticated with every state loaded, like the
+  // frontend's hass is by the time it hands it to a panel.
+  async connect() {
+    await this._open();
+    let loaded;
+    const ready = new Promise(r => { loaded = r; });
+    await this.subscribeMessage(ev => { this._applyStates(ev); loaded(); }, { type: 'subscribe_entities' });
+    await ready;
+    try {
+      const reg = await this.callWS({ type: 'config/entity_registry/list_for_display' });
+      this.entities = Object.fromEntries((reg.entities || []).map(e => [e.ei, { entity_id: e.ei, platform: e.pl }]));
+    } catch (e) {
+      console.warn('Entity registry unavailable:', e.message || e);
+    }
+  }
+
+  _open() {
+    return new Promise((resolve, reject) => {
+      const ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/websocket');
+      let authed = false;
+      ws.onmessage = ev => {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === 'auth_required') {
+          ws.send(JSON.stringify({ type: 'auth', access_token: this.token }));
+        } else if (msg.type === 'auth_ok') {
+          authed = true;
+          this._ws = ws;
+          resolve();
+        } else if (msg.type === 'auth_invalid') {
+          reject({ code: 'auth_invalid', message: msg.message || 'Invalid token' });
+          ws.close();
+        } else {
+          this._onMessage(msg);
+        }
+      };
+      ws.onclose = () => {
+        if (!authed) reject({ code: 'connection_failed', message: 'Could not reach Home Assistant' });
+        else this._onClose(ws);
+      };
+    });
+  }
+
+  _onMessage(msg) {
+    if (msg.type === 'result') {
+      const p = this._pending.get(msg.id);
+      if (!p) return;
+      this._pending.delete(msg.id);
+      if (msg.success) p.resolve(msg.result);
+      else p.reject(msg.error || { code: 'unknown_error', message: 'Request failed' });
+    } else if (msg.type === 'event') {
+      this._subs.get(msg.id)?.cb(msg.event);
+    }
+  }
+
+  _onClose(ws) {
+    if (ws !== this._ws) return;
+    this._ws = null;
+    for (const p of this._pending.values()) p.reject({ code: 'connection_lost', message: 'Connection to Home Assistant lost' });
+    this._pending.clear();
+    this._subs.clear();
+    const delay = Math.min(30000, 1000 * 2 ** this._retry++);
+    setTimeout(() => this._reconnect(), delay);
+  }
+
+  async _reconnect() {
+    try {
+      await this._open();
+    } catch (err) {
+      if (err && err.code === 'auth_invalid') {
+        // Signed out from Home Assistant: start pairing again.
+        _storageRemove(DISPLAY_TOKEN_KEY);
+        location.reload();
+        return;
+      }
+      setTimeout(() => this._reconnect(), Math.min(30000, 1000 * 2 ** this._retry++));
+      return;
+    }
+    this._retry = 0;
+    this._freshStates = true;
+    for (const sub of this._subList) {
+      try { await this._subscribe(sub); } catch (e) { console.warn('Resubscribe failed:', e.message || e); }
+    }
+  }
+
+  _send(msg) {
+    if (!this._ws || this._ws.readyState !== WebSocket.OPEN) {
+      return Promise.reject({ code: 'connection_lost', message: 'Not connected to Home Assistant' });
+    }
+    const id = this._nextId++;
+    return { id, done: new Promise((resolve, reject) => {
+      this._pending.set(id, { resolve, reject });
+      this._ws.send(JSON.stringify({ ...msg, id }));
+    }) };
+  }
+
+  async callWS(msg) {
+    const sent = await this._send(msg);
+    return sent.done;
+  }
+
+  async _subscribe(sub) {
+    const sent = await this._send(sub.msg);
+    sub.id = sent.id;
+    this._subs.set(sent.id, sub);
+    try { await sent.done; } catch (e) { this._subs.delete(sent.id); throw e; }
+  }
+
+  // Same shape as home-assistant-js-websocket: the callback gets each
+  // event, and the returned function unsubscribes.
+  async subscribeMessage(cb, msg) {
+    const sub = { cb, msg, id: null };
+    await this._subscribe(sub);
+    this._subList.add(sub);
+    return async () => {
+      this._subList.delete(sub);
+      this._subs.delete(sub.id);
+      try { await this.callWS({ type: 'unsubscribe_events', subscription: sub.id }); } catch {}
+    };
+  }
+
+  async callApi(method, path, data) {
+    const r = await fetch(`/api/${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${this.token}`, 'Content-Type': 'application/json' },
+      body: data === undefined ? undefined : JSON.stringify(data),
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.headers.get('content-type')?.includes('json') ? r.json() : r.text();
+  }
+
+  // subscribe_entities sends every state first ({a}), then compressed
+  // changes ({c}) and removals ({r}).
+  _applyStates(ev) {
+    if (ev.a) {
+      const next = this._freshStates ? {} : this.states;
+      for (const [id, s] of Object.entries(ev.a)) {
+        next[id] = {
+          entity_id: id,
+          state: s.s,
+          attributes: s.a || {},
+          context: typeof s.c === 'string' ? { id: s.c, parent_id: null, user_id: null } : s.c,
+          last_changed: _isoTime(s.lc),
+          last_updated: _isoTime(s.lu || s.lc),
+        };
+      }
+      this.states = next;
+      this._freshStates = false;
+    }
+    for (const id of ev.r || []) delete this.states[id];
+    for (const [id, diff] of Object.entries(ev.c || {})) {
+      const cur = this.states[id];
+      if (!cur) continue;
+      const st = { ...cur, attributes: { ...cur.attributes } };
+      const add = diff['+'];
+      if (add) {
+        if ('s' in add) st.state = add.s;
+        if (add.c) st.context = typeof add.c === 'string' ? { ...st.context, id: add.c } : { ...st.context, ...add.c };
+        if (add.lc) st.last_changed = st.last_updated = _isoTime(add.lc);
+        else if (add.lu) st.last_updated = _isoTime(add.lu);
+        if (add.a) Object.assign(st.attributes, add.a);
+      }
+      for (const key of diff['-']?.a || []) delete st.attributes[key];
+      this.states[id] = st;
+    }
+  }
+}
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = resolve;
+    s.onerror = () => reject(new Error(`Could not load ${src}`));
+    document.head.appendChild(s);
+  });
+}
+
+function qrSvg(text) {
+  const qr = qrcode(0, 'M');
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount();
+  let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+  // 4-module quiet zone, which scanners need, inside the white card.
+  return `<svg viewBox="-4 -4 ${n + 8} ${n + 8}" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}" fill="#080909"/></svg>`;
+}
+
+function pairScreen() {
+  let el = document.getElementById('pair');
+  if (el) return el;
+  el = document.createElement('div');
+  el.id = 'pair';
+  el.innerHTML = `<div class="pair-wrap">
+      <div class="pair-qr" id="pair-qr"></div>
+      <div class="pair-info">
+        <div class="pair-brand">Rundown</div>
+        <h1>Connect this display to Home Assistant</h1>
+        <ol>
+          <li>Scan the code with your phone</li>
+          <li>Approve the display in Home Assistant</li>
+        </ol>
+        <div class="pair-code" id="pair-code"></div>
+        <div class="pair-url" id="pair-url"></div>
+        <div class="pair-bar"><div class="pair-bar-fill" id="pair-bar-fill"></div></div>
+        <div class="pair-status" id="pair-status"></div>
+      </div>
+    </div>`;
+  document.body.appendChild(el);
+  return el;
+}
+
+function setPairStatus(text, bad = false) {
+  const s = pairScreen().querySelector('#pair-status');
+  s.textContent = text;
+  s.classList.toggle('bad', bad);
+}
+
+function setPairWaiting(waiting) {
+  pairScreen().classList.toggle('pair--connecting', waiting);
+}
+
+// Shows codes until an admin approves one; resolves with the token.
+async function runPairing() {
+  pairScreen();
+  setPairWaiting(false);
+  if (typeof qrcode !== 'function') await loadScript('qrcode.js');
+  for (;;) {
+    let req;
+    try {
+      const r = await fetch(`${PAIR_API}/start`, { method: 'POST' });
+      if (r.status === 404) {
+        setPairStatus('View Assist Rundown Tweaks is not set up in Home Assistant.', true);
+        await sleep(60000);
+        continue;
+      }
+      if (!r.ok) {
+        const body = await r.json().catch(() => ({}));
+        setPairStatus(body.message || `Pairing is unavailable right now (HTTP ${r.status}).`, true);
+        await sleep(30000);
+        continue;
+      }
+      req = await r.json();
+    } catch {
+      setPairStatus('Can’t reach Home Assistant. Retrying…', true);
+      await sleep(10000);
+      continue;
+    }
+
+    const pairUrl = location.origin + req.pair_path;
+    document.getElementById('pair-qr').innerHTML = qrSvg(pairUrl);
+    document.getElementById('pair-code').textContent = req.code;
+    document.getElementById('pair-url').textContent = `or open ${location.origin}${req.pair_path.split('?')[0]} and enter the code`;
+    _startBarFill(document.getElementById('pair-bar-fill'), 1, 0, req.expires_in);
+    setPairStatus('Waiting for approval…');
+
+    const deadline = Date.now() + req.expires_in * 1000;
+    while (Date.now() < deadline) {
+      await sleep(2000);
+      let res;
+      try {
+        const r = await fetch(`${PAIR_API}/poll`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: req.code, secret: req.secret }),
+        });
+        res = await r.json();
+      } catch {
+        setPairStatus('Connection lost. Retrying…', true);
+        continue;
+      }
+      if (res.status === 'approved') {
+        setPairStatus(`Approved as “${res.name}”. Connecting…`);
+        return res.token;
+      }
+      if (res.status === 'denied') {
+        setPairStatus('Request declined. Getting a new code…', true);
+        await sleep(5000);
+        break;
+      }
+      if (res.status === 'expired') break;
+      setPairStatus('Waiting for approval…');
+    }
+  }
+}
+
+async function connectDisplay() {
+  if (CFG.loadFonts) loadFonts();
+  for (;;) {
+    let token = _storageGet(DISPLAY_TOKEN_KEY);
+    if (!token) {
+      token = await runPairing();
+      _storageSet(DISPLAY_TOKEN_KEY, token);
+    }
+    const hass = new DisplayHass(token);
+    try {
+      await hass.connect();
+      _standaloneHass = hass;
+      document.getElementById('pair')?.remove();
+      return hass;
+    } catch (err) {
+      if (err && err.code === 'auth_invalid') {
+        // Signed out in Home Assistant: pair again.
+        _storageRemove(DISPLAY_TOKEN_KEY);
+        continue;
+      }
+      setPairWaiting(true);
+      setPairStatus('Can’t reach Home Assistant. Retrying…', true);
+      await sleep(10000);
+    }
+  }
+}
 
 const PANEL_PATH = '/va-rundown-tweaks';
 function showStandaloneNotice(detail) {
@@ -1786,7 +2463,7 @@ const MODULE_DEFS = {
   agenda: {
     heading: 'Agenda',
     body: () => `<div id="mob-agenda-body" class="mc-scroll"></div>`,
-    enabled: () => true,
+    enabled: () => _agendaAvailable,
   },
   metro: {
     heading: 'DC Metro',
@@ -1826,6 +2503,7 @@ const MODULE_DEFS = {
 // .enabled: Now Playing only while playing, alerts only while active...)
 // and, with "Hide sections with errors" on, its last load neither failed
 // nor came back unconfigured. Loaders report through setModuleError().
+let _agendaAvailable = true;
 const _moduleErrors = {};
 function setModuleError(id, isError) { _moduleErrors[id] = !!isError; }
 function slideVisible(s) {
@@ -1850,6 +2528,7 @@ function buildSlides() {
       const h = document.createElement('div');
       h.className = 'mc-heading';
       h.textContent = def.heading;
+      if (id === 'agenda') h.addEventListener('click', _agendaDiagTap);
       section.appendChild(h);
     }
 
@@ -1924,26 +2603,58 @@ function updateDots() {
 // waits for the previous to finish, so content never moves while its
 // card is still in transit, and a module's heading never animates on
 // its own — it's part of the card, not part of what fades.
+// The next slide is always brought in from the right, as the slide
+// directly after the current one: going from the last section back to
+// the clock (or jumping to an alert) reads as one continuous loop instead
+// of the track rushing back across every section in between. The incoming
+// slide is moved into the neighbouring position for the move, then the
+// track is re-based on it with no animation.
+//
+// Its content is prepared before anything moves (the weather products
+// built, the to-do list back at the top), and fades in while the card is
+// still arriving, so the slide lands already filled.
 async function transitionTo(nextIdx) {
   const cur = SLIDES[curIdx], next = SLIDES[nextIdx];
   const track = document.getElementById('mob-track');
 
+  prepareSlide(next);
   cur.contentEl.classList.remove('show');
   cur.contentEl.classList.add('leaving');
   await sleep(230);
 
-  track.style.transform = `translateX(-${nextIdx * 100}%)`;
-  await sleep(680);
-
-  cur.contentEl.classList.remove('leaving');
+  const offset = curIdx + 1 - nextIdx;  // 0 when next already sits on the right
+  if (offset) {
+    next.el.style.transform = `translateX(${offset * 100}%)`;
+    next.el.style.position = 'relative';
+    next.el.style.zIndex = '1';
+  }
+  track.style.transform = `translateX(-${(curIdx + 1) * 100}%)`;
+  await sleep(380);
   next.contentEl.classList.remove('leaving');
-  if (next.id === 'weather') startWeatherVisit(_lastWx || {});
-  else setMainProgressPlain(); // leaving Weather — restore the normal single-fill bar
   void next.contentEl.offsetWidth;
   next.contentEl.classList.add('show');
+  await sleep(300);
+
+  cur.contentEl.classList.remove('leaving');
+  if (offset) {
+    track.style.transition = 'none';
+    next.el.style.transform = next.el.style.position = next.el.style.zIndex = '';
+    track.style.transform = `translateX(-${nextIdx * 100}%)`;
+    void track.offsetWidth;
+    track.style.transition = '';
+  }
 
   curIdx = nextIdx;
   updateDots();
+}
+
+function prepareSlide(slide) {
+  if (slide.id === 'weather') startWeatherVisit(_lastWx || {});
+  else setMainProgressPlain(); // leaving Weather — restore the normal single-fill bar
+  if (slide.id === 'todo') {
+    const body = document.getElementById('mob-todo-body');
+    if (body) startTodoAutoScroll(body); // from the top on every visit
+  }
 }
 
 // Weather's dwell isn't a fixed config value like the other modules —
@@ -2048,7 +2759,8 @@ async function boot() {
   // the code exchange and hand back to the panel, which saves the token.
   if (await handleTodoCallback()) return;
 
-  const hass = await waitForHass();
+  // Opened directly (a TV browser): pair if needed and connect on our own.
+  const hass = isTopLevel() ? await connectDisplay() : await waitForHass();
   if (!hass) { showStandaloneNotice(); return; }
   try {
     mergeCfg(await haWS({ type: 'va_rundown_tweaks/config' }));
@@ -2069,7 +2781,7 @@ async function boot() {
 
   applyTextScale(CFG.textScale);
   applyTextShadow(CFG.textShadowEnabled);
-  applyWxIntelliStar(CFG.wxIntelliStar);
+  applyTheme(CFG.theme);
   applyTickerSource(CFG.tickerPrimarySource);
   applyTodoUndated(CFG.todoShowUndated);
   initBg();
@@ -2141,23 +2853,127 @@ function pickTextShadow(enabled) {
   toast(CFG.textShadowEnabled ? 'Text shadow on' : 'Text shadow off');
 }
 
-// ── IntelliStar-style Weather skin (mobile fullscreen only) ──────────
-function applyWxIntelliStar(enabled) {
-  CFG.wxIntelliStar = !!enabled;
-  document.body.classList.toggle('wx-is-mode', CFG.wxIntelliStar);
-  document.querySelectorAll('#c-wxis-group .bar-btn').forEach(b => {
-    b.classList.toggle('primary', (b.dataset.wxis === '1') === CFG.wxIntelliStar);
-  });
-  // If Weather is the slide on screen right now, rebuild it immediately
-  // instead of waiting for the next visit or 5-minute data refresh.
-  if (typeof SLIDES !== 'undefined' && SLIDES[curIdx] && SLIDES[curIdx].id === 'weather') {
-    startWeatherVisit(_lastWx || {});
-  }
+// ── Theme: Royal Caribbean ───────────────────────────────────────
+// Styled after a cruise ship's stateroom info channel (see the CSS under
+// "THEME: Royal Caribbean"). The ship's position/speed/course cards and
+// compass become home conditions: outside temperature, wind speed and
+// wind direction, with the compass rose turned into the wind. The bottom
+// band leads with today's sunset (or tomorrow's sunrise once it's dark).
+const RC_ANCHOR_SVG = `<svg viewBox="0 0 48 56" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="24" cy="8" r="5"/><path d="M24 13v38M13 22h22"/>
+  <path d="M5 33c2 10.5 9.5 18 19 18s17-7.5 19-18"/><path d="M5 33l-1.5 7M5 33l7 1.5M43 33l1.5 7M43 33l-7 1.5"/></svg>`;
+
+function rcCompassSvg() {
+  const point = (angle, len, w, light, dark) => `<g transform="rotate(${angle} 50 50)">
+    <polygon points="50,${50 - len} ${50 - w},${50 - w} 50,50" fill="${light}"/>
+    <polygon points="50,${50 - len} ${50 + w},${50 - w} 50,50" fill="${dark}"/></g>`;
+  const label = (text, angle, r, size, weight) => {
+    const a = (angle - 90) * Math.PI / 180;
+    return `<text x="${(50 + r * Math.cos(a)).toFixed(1)}" y="${(50 + r * Math.sin(a)).toFixed(1)}" font-size="${size}" font-weight="${weight}">${text}</text>`;
+  };
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">
+    <circle cx="50" cy="50" r="47" fill="#0a1d6b" stroke="#fff" stroke-width="2.4"/>
+    <g fill="#fff" font-family="Montserrat, 'Helvetica Neue', Arial, sans-serif" text-anchor="middle" dominant-baseline="central">
+      ${label('N', 0, 38.5, 11, 600)}${label('E', 90, 38.5, 11, 600)}${label('S', 180, 38.5, 11, 600)}${label('W', 270, 38.5, 11, 600)}
+      ${label('NE', 45, 36, 5.6, 500)}${label('SE', 135, 36, 5.6, 500)}${label('SW', 225, 36, 5.6, 500)}${label('NW', 315, 36, 5.6, 500)}
+    </g>
+    <g id="rc-rose">
+      ${[45, 135, 225, 315].map(a => point(a, 21, 4.2, '#8cc4f4', '#2c6fd0')).join('')}
+      ${[0, 90, 180, 270].map(a => point(a, 31, 6.2, '#d6efff', '#3f8fe8')).join('')}
+      <circle cx="50" cy="50" r="2.4" fill="#fff"/>
+    </g>
+  </svg>`;
 }
-function pickWxIntelliStar(enabled) {
-  applyWxIntelliStar(enabled);
-  saveLocalState();
-  toast(CFG.wxIntelliStar ? 'Broadcast weather style on' : 'Standard weather style on');
+
+function buildRcChrome() {
+  if (document.getElementById('rc-chrome')) return;
+  const chrome = document.createElement('div');
+  chrome.id = 'rc-chrome';
+  chrome.innerHTML = `
+    <div id="rc-logo" onclick="_logoTap()">${RC_ANCHOR_SVG}</div>
+    <div id="rc-datetime"></div>
+    <div id="rc-side">
+      <div class="rc-card"><div class="rc-card-h">Outside</div><div class="rc-card-b" id="rc-outside">--</div></div>
+      <div class="rc-card"><div class="rc-card-h">Wind</div><div class="rc-card-b" id="rc-wind">--</div></div>
+      <div class="rc-card"><div class="rc-card-h">Wind direction</div><div class="rc-card-b" id="rc-wind-dir">--</div></div>
+      <div id="rc-compass">${rcCompassSvg()}</div>
+    </div>`;
+  document.getElementById('app').before(chrome);
+  const sunset = document.createElement('div');
+  sunset.id = 'rc-sunset';
+  document.getElementById('tick-scroll').before(sunset);
+}
+
+function rcTime(date) {
+  let h = date.getHours();
+  if (CFG.use24h) return `${pad(h)}:${pad(date.getMinutes())}`;
+  const ap = h >= 12 ? 'pm' : 'am';
+  h = h % 12 || 12;
+  return `${h}:${pad(date.getMinutes())} ${ap}`;
+}
+
+function rcTick() {
+  const el = document.getElementById('rc-datetime');
+  if (!el) return;
+  const n = new Date();
+  // The channel's own format: "Saturday, September 12, 2026 09:27 am".
+  let h = n.getHours();
+  const ap = h >= 12 ? 'pm' : 'am';
+  if (!CFG.use24h) h = h % 12 || 12;
+  el.textContent = `${DAYS[n.getDay()]}, ${MONTHS[n.getMonth()]} ${n.getDate()}, ${n.getFullYear()} `
+    + `${pad(h)}:${pad(n.getMinutes())}${CFG.use24h ? '' : ' ' + ap}`;
+  if (_lastWx && n.getSeconds() === 0) renderRcWeather(_lastWx);
+}
+
+function renderRcWeather(d) {
+  if (!document.getElementById('rc-chrome')) return;
+  const c = d?.currently || {};
+  const set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+  const num = v => (v == null || isNaN(v)) ? null : Math.round(v);
+  const temp = num(c.temperature), wind = num(c.windSpeed), bearing = num(c.windBearing);
+  set('rc-outside', `${temp == null ? '--' : temp + wxTempUnit()}<small>${escapeRc(c.summary || '')}</small>`);
+  set('rc-wind', wind == null ? '--' : `${wind} ${wxSpeedUnit()}`);
+  set('rc-wind-dir', bearing == null ? '--' : `${bearing}° ${compass(bearing)}`);
+  const rose = document.getElementById('rc-rose');
+  if (rose) rose.style.transform = `rotate(${bearing || 0}deg)`;
+
+  const days = d?.daily?.data || [];
+  const now = Date.now() / 1000;
+  const sunset = days[0]?.sunsetTime, sunrise = days[1]?.sunriseTime;
+  const band = document.getElementById('rc-sunset');
+  if (!band) return;
+  if (sunset && now < sunset) band.textContent = `Sunset at home: ${rcTime(new Date(sunset * 1000))}`;
+  else if (sunrise) band.textContent = `Sunrise at home: ${rcTime(new Date(sunrise * 1000))}`;
+  else band.textContent = '';
+}
+
+function escapeRc(s) {
+  return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+}
+
+const isIntelliStar = () => CFG.theme === 'intellistar';
+
+function loadThemeFont(id, family) {
+  if (!CFG.loadFonts || document.getElementById(id)) return;
+  const link = document.createElement('link');
+  link.id = id;
+  link.rel = 'stylesheet';
+  link.href = `https://fonts.googleapis.com/css2?family=${family}&display=swap`;
+  document.head.appendChild(link);
+}
+
+let _rcTimer = null;
+function applyTheme(theme) {
+  const rc = theme === 'royal_caribbean';
+  document.body.classList.toggle('theme-rc', rc);
+  document.body.classList.toggle('theme-is', theme === 'intellistar');
+  if (theme === 'intellistar') loadThemeFont('is-fonts', 'Overpass:wght@300;400;600;700');
+  if (!rc) return;
+  loadThemeFont('rc-fonts', 'Montserrat:wght@400;500;600;700');
+  buildRcChrome();
+  rcTick();
+  if (!_rcTimer) _rcTimer = setInterval(rcTick, 1000);
+  if (_lastWx) renderRcWeather(_lastWx);
 }
 
 // ── To Do date window (Todoist) ─────────────────────────────────────
@@ -2854,7 +3670,9 @@ function startTodoAutoScroll(bodyEl) {
 
   let scrollY     = 0;
   let lastTime    = null;
-  let phase       = 'scroll'; 
+  // Start with the top pause, so the list is read from its first item
+  // before it begins to move.
+  let phase       = 'pauseTop';
   let phaseStart  = null;
   let returnFromY = 0;
 
@@ -2865,8 +3683,10 @@ function startTodoAutoScroll(bodyEl) {
     thumb.style.top       = `${(y / maxScroll) * thumbTrackH}px`;
   }
 
+  applyScroll(0);
+
   function step(now) {
-    if (lastTime === null) lastTime = now;
+    if (lastTime === null) { lastTime = now; phaseStart = now; }
     const dt = Math.min((now - lastTime) / 1000, 0.1); 
     lastTime = now;
 
@@ -3135,33 +3955,28 @@ async function loadNowPlaying() {
 // to runCycle() above) so a new alert jumps to front immediately instead
 // of waiting its turn.
 //
-// Two independent alert sources feed one combined state: a persistent
-// front-door-open warning, and a transient 15s broadcast. If both are
-// active, the broadcast is shown on top (it's brief and time-sensitive by
-// nature) and the door warning reappears underneath once the broadcast's
-// countdown finishes, for as long as the door is still open.
-const HA_ALERT_DOOR_IC = `<svg viewBox="0 0 24 24" class="wx-svg" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke="currentColor" d="M4 21V5.2a1 1 0 0 1 .78-.97l7-1.75A1 1 0 0 1 13 3.45V21"/><path stroke="currentColor" d="M4 21h16"/><path stroke="currentColor" d="m16.5 6.2 3.5.8v14"/><circle cx="10.3" cy="12.5" r="1" fill="currentColor" stroke="none"/></svg>`;
-const HA_ALERT_BROADCAST_IC = `<svg viewBox="0 0 24 24" class="wx-svg" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke="currentColor" d="M3 10v4a1 1 0 0 0 1 1h2l4.5 4.5a.5.5 0 0 0 .85-.36V4.86a.5.5 0 0 0-.85-.36L6 9H4a1 1 0 0 0-1 1Z"/><path stroke="currentColor" d="M15.5 8.5a5 5 0 0 1 0 7"/><path stroke="currentColor" d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>`;
-// Three pairs of arcs (near/mid/far, each pair flanking the icon on
-// opposite sides) that cycle in as 1 pair, then 2, then all 3, then fade
-// together and restart — see the ha-arc-1/2/3 keyframes, which encode
-// the whole build-up/fade timeline directly (not animation-delay, which
-// can't express "stay joined together" cleanly across three staggered
-// loops). Sits in its own layer behind the icon inside .ha-alert-ic.
-const HA_ALERT_ARCS_SVG = `<svg class="ha-alert-arcs" viewBox="0 0 48 48">
-  <circle class="ha-arc ha-arc-1" cx="24" cy="24" r="12" transform="rotate(-40 24 24)" />
-  <circle class="ha-arc ha-arc-1" cx="24" cy="24" r="12" transform="rotate(140 24 24)" />
-  <circle class="ha-arc ha-arc-2" cx="24" cy="24" r="17" transform="rotate(-40 24 24)" />
-  <circle class="ha-arc ha-arc-2" cx="24" cy="24" r="17" transform="rotate(140 24 24)" />
-  <circle class="ha-arc ha-arc-3" cx="24" cy="24" r="22" transform="rotate(-40 24 24)" />
-  <circle class="ha-arc ha-arc-3" cx="24" cy="24" r="22" transform="rotate(140 24 24)" />
-</svg>`;
+// Three kinds of alert feed one combined state: a persistent door-open
+// warning (front and/or back door, combined into one card), a transient
+// announcement (CFG.broadcastSeconds) and a transient doorbell ring
+// (DOORBELL_SECONDS). Only one is shown at a time, by urgency: doorbell,
+// then broadcast, then the door warning, which reappears underneath once
+// the transient ones time out, for as long as a door is still open.
+const HA_ALERT_DOOR_IC = RundownAlertIcons.ICONS.door;
+const HA_ALERT_BROADCAST_IC = RundownAlertIcons.ICONS.broadcast;
+const HA_ALERT_DOORBELL_IC = RundownAlertIcons.ICONS.doorbell;
+const HA_ALERT_ARCS_SVG = RundownAlertIcons.ARCS;
+const DOORBELL_SECONDS = 15;
 
-let _haDoorAlert = null;       // { operator } | null
+const HA_DOORS = [
+  { key: 'front', label: 'Front', entity: 'haFrontDoorEntity', operator: 'haFrontDoorOperatorEntity' },
+  { key: 'back',  label: 'Back',  entity: 'haBackDoorEntity',  operator: 'haBackDoorOperatorEntity' },
+];
+const _haDoorAlerts = {};      // { front?: { operator }, back?: { operator } }
 let _haBroadcastAlert = null;  // { text } | null
-let _haAlertActive = null;     // derived: { type:'door', operator } | { type:'broadcast', text } | null
-let _haLastBroadcastText = '';
+let _haDoorbellAlert = null;   // { endsAt } | null
+let _haAlertActive = null;     // derived: { type:'door', doors:[{ label, operator }] } | { type:'broadcast', text } | { type:'doorbell' } | null
 let _haBroadcastTimer = null;
+let _haDoorbellTimer = null;
 
 function _alertsTargets(){
   return [document.getElementById('haalerts-body'), document.getElementById('mob-haalerts-body')].filter(Boolean);
@@ -3188,23 +4003,39 @@ function renderHaAlerts() {
 
   let html = '';
   if (_haAlertActive?.type === 'door') {
-    const { operator } = _haAlertActive;
+    const { doors } = _haAlertActive;
+    const both = doors.length > 1;
+    const title = both ? 'Front & Back Doors Open' : `${doors[0].label} Door Open`;
+    const sub = doors.filter(d => d.operator)
+      .map(d => both ? `${d.label} opened by ${d.operator}` : `Opened by ${d.operator}`).join(' · ');
     html = `<div class="ha-alert ha-alert--door fi">
       <div class="ha-alert-row">
         <div class="ha-alert-ic">${HA_ALERT_ARCS_SVG}${HA_ALERT_DOOR_IC}</div>
         <div class="ha-alert-body">
-          <div class="ha-alert-title">Front Door Open</div>
-          ${operator ? `<div class="ha-alert-sub">Opened by ${operator}</div>` : ''}
+          <div class="ha-alert-title">${title}</div>
+          ${sub ? `<div class="ha-alert-sub">${sub}</div>` : ''}
         </div>
       </div>
+    </div>`;
+  } else if (_haAlertActive?.type === 'doorbell') {
+    html = `<div class="ha-alert ha-alert--doorbell fi">
+      <div class="ha-alert-row">
+        <div class="ha-alert-ic">${HA_ALERT_ARCS_SVG}${HA_ALERT_DOORBELL_IC}</div>
+        <div class="ha-alert-body">
+          <div class="ha-alert-title">Doorbell</div>
+          <div class="ha-alert-sub">Someone is at the door</div>
+        </div>
+      </div>
+      <div class="ha-alert-progress"><div class="ha-alert-progress-fill"></div></div>
     </div>`;
   } else if (_haAlertActive?.type === 'broadcast') {
     html = `<div class="ha-alert ha-alert--broadcast fi">
       <div class="ha-alert-row">
         <div class="ha-alert-ic">${HA_ALERT_ARCS_SVG}${HA_ALERT_BROADCAST_IC}</div>
         <div class="ha-alert-body">
-          <div class="ha-alert-title">Broadcast</div>
-          <div class="ha-alert-msg">${_haAlertActive.text}</div>
+          <div class="ha-alert-title">Announcement</div>
+          <div class="ha-alert-msg">${_haEsc(_haAlertActive.text)}</div>
+          ${_haAlertActive.rooms ? `<div class="ha-alert-sub">Played in ${_haEsc(_haAlertActive.rooms)}</div>` : ''}
         </div>
       </div>
       <div class="ha-alert-progress"><div class="ha-alert-progress-fill"></div></div>
@@ -3212,12 +4043,15 @@ function renderHaAlerts() {
   }
   targets.forEach(el => el.innerHTML = html);
 
-  if (_haAlertActive?.type === 'broadcast') {
-    // Same "reset width, force reflow, then transition to 0" trick used
-    // by #mob-progress-fill — starts the fill full and counts it down to
-    // empty over the 15s the message stays on screen.
+  // Same "reset width, force reflow, then transition to 0" trick used by
+  // #mob-progress-fill — starts the fill full and counts it down to empty
+  // over the time the alert has left on screen.
+  const endsAt = _haAlertActive?.endsAt;
+  if (endsAt) {
+    const total = _haAlertActive.type === 'doorbell' ? DOORBELL_SECONDS : (CFG.broadcastSeconds || 15);
+    const left = Math.max(0, (endsAt - Date.now()) / 1000);
     document.querySelectorAll('.ha-alert-progress-fill')
-      .forEach(f => _startBarFill(f, 1, 0, CFG.broadcastSeconds || 15)); // rAF-free, see _startBarFill()
+      .forEach(f => _startBarFill(f, left / total, 0, left)); // rAF-free, see _startBarFill()
   }
 }
 
@@ -3247,83 +4081,140 @@ function _updateAlertsVisibility() {
 
 function _recomputeHaAlert() {
   const wasActive = !!_haAlertActive;
-  _haAlertActive = _haBroadcastAlert
-    ? { type: 'broadcast', text: _haBroadcastAlert.text }
-    : _haDoorAlert
-      ? { type: 'door', operator: _haDoorAlert.operator }
+  const doors = HA_DOORS.filter(d => _haDoorAlerts[d.key])
+    .map(d => ({ label: d.label, operator: _haDoorAlerts[d.key].operator }));
+  _haAlertActive = _haDoorbellAlert
+    ? { type: 'doorbell', endsAt: _haDoorbellAlert.endsAt }
+    : _haBroadcastAlert
+    ? { type: 'broadcast', text: _haBroadcastAlert.text, rooms: _haBroadcastAlert.rooms, endsAt: _haBroadcastAlert.endsAt }
+    : doors.length
+      ? { type: 'door', doors }
       : null;
-  renderHaAlerts();
+  // Show the panel before rendering into it: the countdown bar's transition
+  // doesn't run if it starts while the panel is still display:none.
   _updateAlertsVisibility();
+  renderHaAlerts();
   if (!wasActive && _haAlertActive) triggerAlertSlide();
   else if (wasActive && !_haAlertActive) clearAlertSlide();
 }
 
-function _setDoorAlert(operator) {
-  if (_haDoorAlert) { _haDoorAlert.operator = operator || _haDoorAlert.operator; return; }
-  _haDoorAlert = { operator };
+function _setDoorAlert(key, operator) {
+  const cur = _haDoorAlerts[key];
+  if (cur) { cur.operator = operator || cur.operator; return; }
+  _haDoorAlerts[key] = { operator };
   _recomputeHaAlert();
 }
-function _clearDoorAlert() {
-  if (!_haDoorAlert) return;
-  _haDoorAlert = null;
+function _clearDoorAlert(key) {
+  if (!_haDoorAlerts[key]) return;
+  delete _haDoorAlerts[key];
   _recomputeHaAlert();
 }
-function _setBroadcastAlert(text) {
-  _haLastBroadcastText = text;
+function _setBroadcastAlert(text, rooms) {
   if (_haBroadcastTimer) clearTimeout(_haBroadcastTimer);
-  _haBroadcastAlert = { text };
+  const ms = (CFG.broadcastSeconds || 15) * 1000;
+  _haBroadcastAlert = { text, rooms, endsAt: Date.now() + ms };
   _recomputeHaAlert();
   _haBroadcastTimer = setTimeout(() => {
     _haBroadcastAlert = null;
     _haBroadcastTimer = null;
     _recomputeHaAlert();
-  }, (CFG.broadcastSeconds || 15) * 1000);
+  }, ms);
+}
+const _haEsc = t => String(t).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
+
+// Spoken announcements (Chime TTS, View Assist, voice broadcasts), pushed by
+// the integration. A screen that belongs to a View Assist device only shows
+// those played on its own speakers; one with no speaker (a TV, the sidebar
+// page) shows them all and says which rooms they were played in.
+function _ownSpeakers(hass) {
+  let sensor = null;
+  try { sensor = localStorage.getItem('view_assist_sensor'); } catch {}
+  const a = sensor && hass.states[sensor]?.attributes;
+  return a ? [a.mic_device, a.mediaplayer_device, a.musicplayer_device].filter(Boolean) : [];
+}
+function _onAnnouncement(hass, ev) {
+  const own = _ownSpeakers(hass);
+  if (own.length) {
+    if (ev.speakers.length && !ev.speakers.some(s => own.includes(s))) return;
+    _setBroadcastAlert(ev.message, '');
+  } else {
+    _setBroadcastAlert(ev.message, ev.rooms.join(', '));
+  }
+}
+let _haAnnouncementsSubscribed = false;
+function _watchAnnouncements(hass) {
+  if (_haAnnouncementsSubscribed) return;
+  _haAnnouncementsSubscribed = true;
+  hass.connection.subscribeMessage(ev => _onAnnouncement(findHass() || hass, ev), { type: 'va_rundown_tweaks/subscribe_announcements' })
+    .catch(e => {
+      console.warn('HA announcements subscribe failed:', e.message || e);
+      setTimeout(() => { _haAnnouncementsSubscribed = false; }, 60000);
+    });
+}
+
+// A ring while the alert is already up restarts its 15s.
+function _setDoorbellAlert() {
+  if (_haDoorbellTimer) clearTimeout(_haDoorbellTimer);
+  _haDoorbellAlert = { endsAt: Date.now() + DOORBELL_SECONDS * 1000 };
+  _recomputeHaAlert();
+  _haDoorbellTimer = setTimeout(() => {
+    _haDoorbellAlert = null;
+    _haDoorbellTimer = null;
+    _recomputeHaAlert();
+  }, DOORBELL_SECONDS * 1000);
+}
+
+// The doorbell's visitor sensor is only on for a few seconds per ring, so
+// it is watched through a live state subscription rather than the 4s poll
+// below, which could miss a ring entirely. Only a real off -> on change
+// counts: the state at subscribe time, and unavailable -> on after a
+// reconnect, never ring. A config change reloads the page (see
+// checkConfigChanged()), so this subscribes once.
+let _haDoorbellSubscribed = false;
+function _watchDoorbell(hass) {
+  const entity = (CFG.haDoorbellEntity || '').trim();
+  if (!entity || _haDoorbellSubscribed) return;
+  _haDoorbellSubscribed = true;
+  let last;
+  hass.connection.subscribeMessage(msg => {
+    const next = msg.a?.[entity]?.s ?? msg.c?.[entity]?.['+']?.s;
+    if (next == null) return;
+    if (!msg.a && last === 'off' && next === 'on') _setDoorbellAlert();
+    last = next;
+  }, { type: 'subscribe_entities', entity_ids: [entity] })
+    .catch(e => { _haDoorbellSubscribed = false; console.warn('HA doorbell subscribe failed:', e.message || e); });
 }
 
 async function loadHaAlerts() {
   if (!_alertsTargets().length) return;
-  if (!findHass()) return;
+  const hass = findHass();
+  if (!hass) return;
+  _watchDoorbell(hass);
+  _watchAnnouncements(hass);
 
-  const doorEntity = (CFG.haFrontDoorEntity || '').trim();
-  if (doorEntity) {
+  for (const door of HA_DOORS) {
+    const doorEntity = (CFG[door.entity] || '').trim();
+    if (!doorEntity) continue;
     try {
       const s = await _haGet(`/api/states/${doorEntity}`);
       const isOpen = s.state === 'on' || s.state === 'open';
       if (isOpen) {
         let operator = '';
-        const opEntity = (CFG.haFrontDoorOperatorEntity || '').trim();
+        const opEntity = (CFG[door.operator] || '').trim();
         if (opEntity) {
           try {
             const os = await _haGet(`/api/states/${opEntity}`);
             if (os.state && os.state !== 'unknown' && os.state !== 'unavailable') operator = os.state;
           } catch (e) {
-            console.warn('HA door-operator poll failed:', e.message);
+            console.warn(`HA ${door.key}-door operator poll failed:`, e.message);
           }
         }
-        _setDoorAlert(operator);
+        _setDoorAlert(door.key, operator);
       } else {
-        _clearDoorAlert();
+        _clearDoorAlert(door.key);
       }
     } catch (e) {
-      console.warn('HA front-door poll failed:', e.message);
-    }
-  }
-
-  // See the "Broadcast Entity" config hint — Assist broadcasts are
-  // event-based with no entity state to poll directly, so this expects a
-  // HA automation (a sentence trigger on the built-in Assist "broadcast"
-  // intent) to mirror the message text into a helper entity, e.g. an
-  // input_text. Every new (non-empty, changed) value read here is treated
-  // as a fresh broadcast.
-  const bcEntity = (CFG.haBroadcastEntity || '').trim();
-  if (bcEntity) {
-    try {
-      const s = await _haGet(`/api/states/${bcEntity}`);
-      const text = (s.state || '').trim();
-      const isRealText = text && text !== 'unknown' && text !== 'unavailable';
-      if (isRealText && text !== _haLastBroadcastText) _setBroadcastAlert(text);
-    } catch (e) {
-      console.warn('HA broadcast poll failed:', e.message);
+      console.warn(`HA ${door.key}-door poll failed:`, e.message);
     }
   }
 }
@@ -3526,6 +4417,7 @@ async function loadWeather(){
       data = await r.json();
     }
     _lastWx = data;
+    renderRcWeather(data);
     setModuleError('weather', false);
     if (el) renderWeather(el, data);
     if (hasMobile) renderWeatherTopHourly(data);
@@ -3551,6 +4443,7 @@ function renderWeatherDemo(el){
     ]}
   };
   _lastWx = demoData;
+  renderRcWeather(demoData);
   if (el) renderWeather(el, demoData);
   if (document.getElementById('mob-weather-slide-body')) renderWeatherTopHourly(demoData);
 }
@@ -3565,6 +4458,7 @@ function getPeriodName(ts) {
 
 function renderWeather(el,d){
   if (_wxRotInt) clearInterval(_wxRotInt);
+  if (isIntelliStar()) { renderWeatherIntelliStarDesktop(el, d); return; }
   const c=d.currently, h4=(d.hourly?.data||[]).slice(1,5), h36=(d.hourly?.data||[]).slice(1,37), dy=(d.daily?.data||[]).slice(0,5);
   
   const temp = Math.round(c.temperature), tempF = wxToF(temp), minR = -20, maxR = 139;
@@ -3808,7 +4702,7 @@ function _wxDurationOverride() {
   return d > 0 ? d : 0;
 }
 function weatherVisitDuration() {
-  return _wxDurationOverride() || (CFG.wxIntelliStar ? wxIntelliStarDuration() : weatherTotalDuration());
+  return _wxDurationOverride() || (isIntelliStar() ? wxIntelliStarDuration() : weatherTotalDuration());
 }
 function scaledWxSteps(steps, naturalTotal) {
   const target = _wxDurationOverride();
@@ -3885,16 +4779,32 @@ function buildWeatherSlideMap(d) {
   const slides = [h36.slice(0,12), h36.slice(12,24), h36.slice(24,36)];
   const now = new Date();
   const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  // Each day's low-to-high span on one scale shared by all five days, so
+  // the bars compare at a glance and fill the width the row used to leave
+  // empty. The bar's colour runs through the same bands as the dial.
+  const wkLo = Math.min(...dy.map(x => x.temperatureLow)), wkHi = Math.max(...dy.map(x => x.temperatureHigh));
+  const span = Math.max(1, wkHi - wkLo);
+  const pos = v => ((v - wkLo) / span) * 100;
   const fHTML = dy.map((day,i) => {
     const dt = new Date(day.time*1000), nm = i===0?'Today':dayNames[dt.getDay()];
-    return `<div class="f-row"><span class="f-day">${nm}</span><span class="f-ic">${WX_IC[day.icon]||WX_THERM}</span><span class="f-hi">${Math.round(day.temperatureHigh)}°</span><span class="f-lo">${Math.round(day.temperatureLow)}°</span><span class="f-pr">${Math.round((day.precipProbability||0)*100)}%</span></div>`;
+    const lo = Math.round(day.temperatureLow), hi = Math.round(day.temperatureHigh);
+    const pr = Math.round((day.precipProbability||0)*100);
+    const l = pos(day.temperatureLow), w = Math.max(3, pos(day.temperatureHigh) - l);
+    return `<div class="f5-row">
+      <span class="f5-day">${nm}</span>
+      <span class="f5-ic">${WX_IC[day.icon]||WX_THERM}</span>
+      <span class="f5-pr${pr < 20 ? ' low' : ''}">${WX_DROP}${pr}%</span>
+      <span class="f5-lo">${lo}°</span>
+      <span class="f5-bar"><span class="f5-fill" style="left:${l}%;width:${w}%;background:linear-gradient(90deg,${wxDialGeometry(lo).clr},${wxDialGeometry(hi).clr})"></span></span>
+      <span class="f5-hi">${hi}°</span>
+    </div>`;
   }).join('');
 
   return {
     h1: () => slides[0]?.length ? `<div class="wx-f-slide"><div class="wx-sec">Next 12 Hours</div><div class="wx-f-summary-text fi wx-f-text">${generateSummary(slides[0], true)}</div></div>` : '',
     h2: () => slides[1]?.length ? `<div class="wx-f-slide"><div class="wx-sec">${new Date(slides[1][0].time*1000).getDate()===now.getDate()?'':'Tomorrow '}${getPeriodName(slides[1][0].time)}</div><div class="wx-f-summary-text fi wx-f-text">${generateSummary(slides[1])}</div></div>` : '',
     h3: () => slides[2]?.length ? `<div class="wx-f-slide"><div class="wx-sec">${new Date(slides[2][0].time*1000).getDate()===now.getDate()?'':'Tomorrow '}${getPeriodName(slides[2][0].time)}</div><div class="wx-f-summary-text fi wx-f-text">${generateSummary(slides[2])}</div></div>` : '',
-    daily: () => `<div class="wx-f-slide"><div class="wx-sec">5-Day Forecast</div><div class="wx-forecast">${fHTML}</div></div>`,
+    daily: () => `<div class="wx-f-slide"><div class="wx-sec">5-Day Forecast</div><div class="f5">${fHTML}</div></div>`,
     almanac: () => {
       const lo = c.temperature - 28, hi = c.temperature + 18;
       const normLo = c.temperature - 12, normHi = c.temperature - 2;
@@ -3996,10 +4906,11 @@ async function runWeatherSubCycle(d) {
   });
 }
 
-// ── "Broadcast" (IntelliStar-style) weather skin ─────────────────────
+// ── Broadcast forecast skin (the IntelliStar theme's weather) ─────────
 // An alternate full takeover of the Weather module's fullscreen body —
-// swapped in instead of the normal top+hourly+sub-rotate shell when
-// CFG.wxIntelliStar is on. Same data (_lastWx), same choreography
+// swapped in instead of the normal top+hourly+sub-rotate shell when the
+// IntelliStar theme is on (the desktop widget uses the same cards, see
+// renderWeatherIntelliStarDesktop()). Same data (_lastWx), same choreography
 // conventions (token-guarded async cycle, reset-then-transition-width
 // progress fills) as the standard path, just a different frame around
 // it: a header (badge/city/time), a full-width forecast panel (no ad-
@@ -4039,13 +4950,14 @@ function buildIntelliStarMap(d) {
   const dy0 = dy[0] || {};
   const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 
-  const panel = (dayLabel, icon, temp, precipPct, desc) => `
+  const precipWord = type => ({ rain: 'Rain', snow: 'Snow', sleet: 'Sleet' })[type] || 'Precip';
+  const panel = (dayLabel, icon, temp, precipPct, desc, precipType) => `
     <div class="wx-is-card">
       <div class="wx-is-left">
         <div class="wx-is-day">${dayLabel}</div>
         <div class="wx-is-cond"><span class="wx-is-cond-ic">${WX_IC[icon] || WX_THERM}</span><span class="wx-is-cond-tag">${shortCondTag(icon)}</span></div>
         <div class="wx-is-temp">${temp}<span class="wx-is-temp-unit">°</span></div>
-        <div class="wx-is-precip">${precipPct}% Chance of Precip</div>
+        <div class="wx-is-precip">${precipPct}% Chance of ${precipWord(precipType)}</div>
       </div>
       <div class="wx-is-right"><div class="wx-is-desc">${desc}</div></div>
     </div>
@@ -4082,19 +4994,22 @@ function buildIntelliStarMap(d) {
       </div>`;
     },
     today: () => panel(
-      'TODAY', c.icon,
+      'Today', c.icon,
       Math.round(dy0.temperatureHigh ?? c.temperature),
       Math.round((dy0.precipProbability ?? c.precipProbability ?? 0) * 100),
-      h36.length ? generateSummary(h36.slice(0, 12), true) : (c.summary || 'Forecast unavailable.')
+      h36.length ? generateSummary(h36.slice(0, 12), true) : (c.summary || 'Forecast unavailable.'),
+      dy0.precipType
     ),
     tonight: () => {
       const nightIcon = nightHrs.find(h => /night/.test(h.icon))?.icon || 'clear-night';
       const slice = nightHrs.length ? nightHrs : h36.slice(0, 12);
+      const wettest = slice.reduce((a, h) => ((h.precipProbability || 0) > (a?.precipProbability || 0) ? h : a), null);
       return panel(
-        'TONIGHT', nightIcon,
+        'Tonight', nightIcon,
         Math.round(dy0.temperatureLow ?? c.temperature - 10),
-        Math.round(Math.max(0, ...slice.map(h => h.precipProbability || 0)) * 100),
-        slice.length ? generateSummary(slice) : 'Overnight forecast unavailable.'
+        Math.round((wettest?.precipProbability || 0) * 100),
+        slice.length ? generateSummary(slice) : 'Overnight forecast unavailable.',
+        wettest?.precipType || dy0.precipType
       );
     },
     // A real multi-day grid (icon/hi/lo/precip per day) instead of one
@@ -4164,6 +5079,44 @@ function renderWeatherIntelliStarShell(d) {
   }
 }
 
+// The desktop weather widget in the IntelliStar theme: the same forecast
+// cards as the small-screen module, looping on their own timer with a tab
+// strip and progress bar (the desktop has no shared slide progress bar).
+// Built once; a data refresh restarts the loop with the new data.
+let _wxISDeskToken = 0;
+function renderWeatherIntelliStarDesktop(el, d) {
+  if (!el.querySelector('.wx-is--desk')) {
+    el.innerHTML = `
+      <div class="wx-is wx-is--desk">
+        <div class="wx-is-body">
+          <div class="wx-is-panel"><div class="wx-is-panel-grid" id="wx-is-desk-grid"></div></div>
+        </div>
+        <div class="wx-is-tabs" id="wx-is-desk-tabs"></div>
+        <div class="wx-is-progress"><div class="wx-is-progress-fill" id="wx-is-desk-fill"></div></div>
+      </div>`;
+  }
+  runIntelliStarDesktop(d);
+}
+
+async function runIntelliStarDesktop(d) {
+  const myToken = ++_wxISDeskToken;
+  const isStale = () => myToken !== _wxISDeskToken;
+  const grid = document.getElementById('wx-is-desk-grid');
+  const tabsEl = document.getElementById('wx-is-desk-tabs');
+  const fill = document.getElementById('wx-is-desk-fill');
+  if (!grid || !tabsEl || !fill) return;
+  const tabMap = buildIntelliStarMap(d);
+  tabsEl.innerHTML = WX_IS_TABS.map(t => `<div class="wx-is-tab"><span class="wx-is-tab-dot"></span><span class="wx-is-tab-label">${t.label}</span></div>`).join('');
+  const tabEls = [...tabsEl.querySelectorAll('.wx-is-tab')];
+  for (let i = 0; !isStale(); i = (i + 1) % WX_IS_TABS.length) {
+    const tab = WX_IS_TABS[i];
+    tabEls.forEach((t, j) => t.classList.toggle('active', j === i));
+    _startBarFill(fill, 0, 1, tab.time);
+    await swapCard(grid, tabMap[tab.id](), isStale);
+    await sleep(tab.time * 1000);
+  }
+}
+
 // Drives the Today / Tonight / Beyond tab walk — the Broadcast skin's
 // equivalent of runWeatherSubCycle(), built on the same shared
 // runProductCycle()/swapCard() plumbing so its cards animate in/out
@@ -4207,7 +5160,7 @@ function renderWeatherTopHourly(d) {
   const el = document.getElementById('mob-weather-slide-body');
   if (!el) return;
 
-  if (CFG.wxIntelliStar) { renderWeatherIntelliStarShell(d); return; }
+  if (isIntelliStar()) { renderWeatherIntelliStarShell(d); return; }
 
   const hi = Math.round(dy[0]?.temperatureHigh ?? c.temperature + 6);
   const lo = Math.round(dy[0]?.temperatureLow ?? c.temperature - 8);
@@ -4248,7 +5201,7 @@ function renderWeatherTopHourly(d) {
 // (re)starts the product walk-through from the beginning.
 function startWeatherVisit(d) {
   renderWeatherTopHourly(d);
-  if (CFG.wxIntelliStar) runIntelliStarCycle(d);
+  if (isIntelliStar()) runIntelliStarCycle(d);
   else runWeatherSubCycle(d);
 }
 
@@ -4274,17 +5227,18 @@ async function loadMetro(){
     return;
   }
   try{
-    const headers={'api_key':CFG.wmataKey};
-    // Predictions are the load-bearing request: a non-OK response has to
-    // throw rather than fall through as an empty Trains array, otherwise a
-    // dead key or an outage renders as a station with no trains — which
-    // reads as "no trains coming", not "we couldn't reach WMATA".
+    // Fetched by Home Assistant (va_rundown_tweaks/wmata) rather than the
+    // browser: some TV browsers can't reach api.wmata.com, and HA caches
+    // responses so several screens share one request.
+    const wmata=(kind,station)=>haWS({type:'va_rundown_tweaks/wmata',kind,...(station?{station}:{})});
+    // Predictions are the load-bearing request: a failure has to throw
+    // rather than fall through as an empty Trains array, otherwise a dead
+    // key or an outage renders as a station with no trains — which reads
+    // as "no trains coming", not "we couldn't reach WMATA".
     const [preds,stns,incs]=await Promise.all([
-      Promise.all(CFG.stations.map(code=>fetch(`https://api.wmata.com/StationPrediction.svc/json/GetPrediction/${code}`,{headers})
-        .then(r=>{ if(!r.ok) throw new Error(`WMATA predictions ${r.status} for ${code}`); return r.json(); })
-        .then(d=>({code,trains:d.Trains||[]})))),
-      fetch('https://api.wmata.com/Rail.svc/json/jStations',{headers}).then(r=>r.json()).catch(()=>({Stations:[]})),
-      fetch('https://api.wmata.com/Incidents.svc/json/Incidents',{headers}).then(r=>r.json()).catch(()=>({Incidents:[]})),
+      Promise.all(CFG.stations.map(code=>wmata('predictions',code).then(d=>({code,trains:d.Trains||[]})))),
+      wmata('stations').catch(()=>({Stations:[]})),
+      wmata('incidents').catch(()=>({Incidents:[]})),
     ]);
     const names={};(stns.Stations||[]).forEach(s=>names[s.Code]=s.Name);
     setModuleError('metro', false);
@@ -4402,28 +5356,223 @@ function updateMetroDOM(el,preds,names,incidents){
 }
 
 // ── Calendar — ICS + Graph API ────────────────────────────────────
-function parseICS(text){
-  const events=[];
-  const blocks=text.split(/BEGIN:VEVENT/);
-  for(let i=1;i<blocks.length;i++){
-    const b=blocks[i];
-    const get=(key)=>{
-      const m=b.match(new RegExp('(?:'+key+'(?:;[^:]*)?):([^\\r\\n]+(?:\\r?\\n[ \\t][^\\r\\n]+)*)','i'));
-      return m? m[1].replace(/\r?\n[ \t]/g,'').trim() : null;
-    };
-    const parseDT=(raw)=>{
-      if(!raw) return null;
-      const s=raw.replace(/Z$/,'');
-      if(s.length>=15) return new Date(`${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6,8)}T${s.slice(9,11)}:${s.slice(11,13)}:${s.slice(13,15)}${raw.endsWith('Z')?'Z':''}`);
-      if(s.length>=8)  return new Date(`${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6,8)}`);
-      return null;
-    };
-    const summary=get('SUMMARY'), start=parseDT(get('DTSTART')), end=parseDT(get('DTEND'));
-    const allDay=!!get('DTSTART')?.match(/^[0-9]{8}$/);
-    const sensitivity=(get('CLASS')||'').toLowerCase()==='private'?'private':'normal';
-    if(summary&&start) events.push({subject:summary,start:{dateTime:allDay?null:start.toISOString(),date:allDay?start:null},end:{dateTime:allDay?null:end?.toISOString(),date:allDay?end:null},isAllDay:allDay,sensitivity});
+// ── ICS parsing ──────────────────────────────────────────────────
+// Turns a calendar feed (Outlook/Office 365 publishes these) into the
+// event shape renderCalendar() uses. Handles what those feeds contain:
+// folded lines, all-day dates (local, not UTC midnight), TZID times in
+// Windows or IANA zone names, UTC times, and repeating events (RRULE with
+// EXDATE exceptions and RECURRENCE-ID overrides), expanded over the next
+// year so a weekly meeting appears every week, not only on its first date.
+const ICS_WINDOWS_ZONES = {
+  'Eastern Standard Time': 'America/New_York', 'Central Standard Time': 'America/Chicago',
+  'Mountain Standard Time': 'America/Denver', 'US Mountain Standard Time': 'America/Phoenix',
+  'Pacific Standard Time': 'America/Los_Angeles', 'Alaskan Standard Time': 'America/Anchorage',
+  'Hawaiian Standard Time': 'Pacific/Honolulu', 'Atlantic Standard Time': 'America/Halifax',
+  'UTC': 'UTC', 'Coordinated Universal Time': 'UTC', 'GMT Standard Time': 'Europe/London',
+  'Greenwich Standard Time': 'Atlantic/Reykjavik', 'W. Europe Standard Time': 'Europe/Berlin',
+  'Romance Standard Time': 'Europe/Paris', 'Central Europe Standard Time': 'Europe/Budapest',
+  'Central European Standard Time': 'Europe/Warsaw', 'E. Europe Standard Time': 'Europe/Chisinau',
+  'FLE Standard Time': 'Europe/Kiev', 'GTB Standard Time': 'Europe/Bucharest',
+  'Russian Standard Time': 'Europe/Moscow', 'Israel Standard Time': 'Asia/Jerusalem',
+  'India Standard Time': 'Asia/Kolkata', 'China Standard Time': 'Asia/Shanghai',
+  'Tokyo Standard Time': 'Asia/Tokyo', 'Korea Standard Time': 'Asia/Seoul',
+  'Singapore Standard Time': 'Asia/Singapore', 'AUS Eastern Standard Time': 'Australia/Sydney',
+  'E. Australia Standard Time': 'Australia/Brisbane', 'New Zealand Standard Time': 'Pacific/Auckland',
+};
+const ICS_EXPAND_DAYS = 400;
+const ICS_MAX_OCCURRENCES = 500;
+
+function _icsZone(tzid) {
+  if (!tzid) return null;
+  const name = tzid.replace(/^"|"$/g, '').replace(/^\/+/, '');
+  const zone = ICS_WINDOWS_ZONES[name] || name;
+  try { new Intl.DateTimeFormat('en-US', { timeZone: zone }); return zone; } catch { return null; }
+}
+
+// Offset (ms) of `zone` from UTC at instant `ms`.
+const _icsFmtCache = {};
+function _icsZoneOffset(ms, zone) {
+  const fmt = _icsFmtCache[zone] || (_icsFmtCache[zone] = new Intl.DateTimeFormat('en-US', {
+    timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }));
+  const p = {};
+  for (const { type, value } of fmt.formatToParts(new Date(ms))) p[type] = +value;
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second) - ms;
+}
+
+// Wall-clock fields in a zone (null = the browser's own) -> Date.
+function _icsWallToDate(w, zone) {
+  if (!zone) return new Date(w.y, w.mo, w.d, w.h, w.mi, w.s);
+  const guess = Date.UTC(w.y, w.mo, w.d, w.h, w.mi, w.s);
+  let ms = guess - _icsZoneOffset(guess, zone);
+  ms = guess - _icsZoneOffset(ms, zone); // second pass settles DST edges
+  return new Date(ms);
+}
+
+// "20261015" / "20261015T090000" / "20261015T090000Z" -> { wall, allDay, utc }
+function _icsParseValue(raw, params) {
+  const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/.exec((raw || '').trim());
+  if (!m) return null;
+  const allDay = !m[4] || params.VALUE === 'DATE';
+  return {
+    wall: { y: +m[1], mo: +m[2] - 1, d: +m[3], h: allDay ? 0 : +m[4], mi: allDay ? 0 : +m[5], s: allDay ? 0 : +(m[6] || 0) },
+    allDay,
+    zone: allDay ? null : (m[7] ? 'UTC' : _icsZone(params.TZID)),
+  };
+}
+
+function _icsToDate(v) { return v.allDay ? new Date(v.wall.y, v.wall.mo, v.wall.d) : _icsWallToDate(v.wall, v.zone); }
+
+function _icsUnescape(s) { return s.replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1'); }
+
+// Lines -> [{ name, params, value }] per VEVENT (VTIMEZONE/VALARM ignored).
+function _icsEvents(text) {
+  const lines = text.replace(/\r\n|\r/g, '\n').replace(/\n[ \t]/g, '').split('\n');
+  const events = [];
+  let cur = null, depth = 0;
+  for (const line of lines) {
+    if (/^BEGIN:VEVENT$/i.test(line)) { cur = []; depth = 0; continue; }
+    if (!cur) continue;
+    if (/^BEGIN:/i.test(line)) { depth++; continue; }
+    if (/^END:VEVENT$/i.test(line) && !depth) { events.push(cur); cur = null; continue; }
+    if (/^END:/i.test(line)) { depth--; continue; }
+    if (depth) continue;
+    const colon = line.search(/:(?=(?:[^"]*"[^"]*")*[^"]*$)/);
+    if (colon < 0) continue;
+    const [name, ...rawParams] = line.slice(0, colon).split(';');
+    const params = {};
+    for (const p of rawParams) { const i = p.indexOf('='); if (i > 0) params[p.slice(0, i).toUpperCase()] = p.slice(i + 1); }
+    cur.push({ name: name.toUpperCase(), params, value: line.slice(colon + 1) });
   }
   return events;
+}
+
+const _ICS_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+
+// Occurrence start wall-clocks for an RRULE between `fromMs` and `untilMs`
+// (instants), honouring COUNT/UNTIL/INTERVAL/BYDAY/BYMONTHDAY/BYMONTH.
+// COUNT counts every occurrence since the first; the safety cap only
+// counts the ones kept, so a daily series from years ago still reaches today.
+function _icsExpand(start, rule, fromMs, untilMs) {
+  const r = {};
+  for (const part of rule.split(';')) { const [k, v] = part.split('='); if (k && v) r[k.toUpperCase()] = v; }
+  const freq = r.FREQ, interval = Math.max(1, +r.INTERVAL || 1), count = r.COUNT ? +r.COUNT : Infinity;
+  if (!['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(freq)) return [start.wall];
+  let until = untilMs;
+  if (r.UNTIL) {
+    const u = _icsParseValue(r.UNTIL, {});
+    // All-day series end on the UNTIL date itself (Outlook writes it as
+    // that day's 00:00Z, which is the evening before in the Americas).
+    if (u) until = Math.min(until, start.allDay
+      ? new Date(u.wall.y, u.wall.mo, u.wall.d, 23, 59, 59, 999).getTime()
+      : _icsWallToDate(u.wall, u.zone === 'UTC' ? 'UTC' : start.zone).getTime() + (u.allDay ? 86399999 : 0));
+  }
+  const byDay = r.BYDAY ? r.BYDAY.split(',').map(s => { const m = /^([+-]?\d+)?([A-Z]{2})$/.exec(s.trim()); return m ? { n: m[1] ? +m[1] : 0, wd: _ICS_DAYS.indexOf(m[2]) } : null; }).filter(Boolean) : null;
+  const byMonthDay = r.BYMONTHDAY ? r.BYMONTHDAY.split(',').map(Number) : null;
+  const byMonth = r.BYMONTH ? r.BYMONTH.split(',').map(n => +n - 1) : null;
+  const w0 = start.wall, at = (y, mo, d) => ({ y, mo, d, h: w0.h, mi: w0.mi, s: w0.s });
+  const startMs = _icsToDate(start).getTime();
+  const out = [];
+  let seen = 0;
+  const daysIn = (y, mo) => new Date(y, mo + 1, 0).getDate();
+  const add = w => {
+    const ms = _icsToDate({ ...start, wall: w }).getTime();
+    if (ms < startMs) return true;
+    if (ms > until || seen >= count || out.length >= ICS_MAX_OCCURRENCES) return false;
+    seen++;
+    if (ms >= fromMs) out.push(w);
+    return true;
+  };
+  for (let period = 0; period < 5000; period++) {
+    let cands = [];
+    if (freq === 'DAILY') {
+      const dt = new Date(w0.y, w0.mo, w0.d + period * interval);
+      if ((!byMonth || byMonth.includes(dt.getMonth())) && (!byDay || byDay.some(b => b.wd === dt.getDay()))) cands = [at(dt.getFullYear(), dt.getMonth(), dt.getDate())];
+    } else if (freq === 'WEEKLY') {
+      const weekStart = new Date(w0.y, w0.mo, w0.d - new Date(w0.y, w0.mo, w0.d).getDay() + period * interval * 7);
+      const days = byDay ? byDay.map(b => b.wd) : [new Date(w0.y, w0.mo, w0.d).getDay()];
+      cands = [...new Set(days)].sort((a, b) => a - b).map(wd => { const dt = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + wd); return at(dt.getFullYear(), dt.getMonth(), dt.getDate()); });
+    } else {
+      const months = freq === 'MONTHLY'
+        ? [new Date(w0.y, w0.mo + period * interval, 1)]
+        : (byMonth || [w0.mo]).map(mo => new Date(w0.y + period * interval, mo, 1));
+      for (const m1 of months) {
+        const y = m1.getFullYear(), mo = m1.getMonth(), n = daysIn(y, mo);
+        if (freq === 'MONTHLY' && byMonth && !byMonth.includes(mo)) continue;
+        let days = [];
+        if (byMonthDay) days = byMonthDay.map(d => (d < 0 ? n + 1 + d : d)).filter(d => d >= 1 && d <= n);
+        else if (byDay) {
+          for (const b of byDay) {
+            const matches = [];
+            for (let d = 1; d <= n; d++) if (new Date(y, mo, d).getDay() === b.wd) matches.push(d);
+            if (!b.n) days.push(...matches);
+            else { const d = b.n > 0 ? matches[b.n - 1] : matches[matches.length + b.n]; if (d) days.push(d); }
+          }
+        } else if (w0.d <= n) days = [w0.d];
+        days.sort((a, b) => a - b).forEach(d => cands.push(at(y, mo, d)));
+      }
+    }
+    for (const w of cands) if (!add(w)) return out;
+    if (seen >= count) return out;
+    const probe = freq === 'DAILY' ? new Date(w0.y, w0.mo, w0.d + period * interval)
+      : freq === 'WEEKLY' ? new Date(w0.y, w0.mo, w0.d + period * interval * 7)
+      : freq === 'MONTHLY' ? new Date(w0.y, w0.mo + period * interval, 1) : new Date(w0.y + period * interval, 0, 1);
+    if (probe.getTime() > until) return out;
+  }
+  return out;
+}
+
+function parseICS(text, now = new Date()) {
+  const horizon = now.getTime() + ICS_EXPAND_DAYS * 86400000;
+  const masters = [], overrides = [];
+  for (const props of _icsEvents(text)) {
+    const one = n => props.find(p => p.name === n);
+    const all = n => props.filter(p => p.name === n);
+    const dtstart = one('DTSTART');
+    const start = dtstart && _icsParseValue(dtstart.value, dtstart.params);
+    if (!start || (one('STATUS')?.value || '').toUpperCase() === 'CANCELLED') continue;
+    const dtend = one('DTEND');
+    const end = dtend && _icsParseValue(dtend.value, dtend.params);
+    const durMs = end ? _icsToDate(end) - _icsToDate(start) : (start.allDay ? 86400000 : 0);
+    const ev = {
+      uid: one('UID')?.value || '',
+      subject: _icsUnescape(one('SUMMARY')?.value || 'Event'),
+      start, durMs,
+      allDay: start.allDay,
+      sensitivity: (one('CLASS')?.value || '').toUpperCase() === 'PRIVATE' ? 'private' : 'normal',
+      rrule: one('RRULE')?.value,
+      exdates: all('EXDATE').flatMap(p => p.value.split(',').map(v => _icsParseValue(v, p.params)).filter(Boolean).map(v => _icsToDate(v).getTime())),
+      recurrenceId: one('RECURRENCE-ID'),
+    };
+    (ev.recurrenceId ? overrides : masters).push(ev);
+  }
+  // Overridden occurrences are replaced by their own VEVENT.
+  const overridden = new Set(overrides.map(o => {
+    const v = _icsParseValue(o.recurrenceId.value, o.recurrenceId.params);
+    return v ? `${o.uid}@${_icsToDate(v).getTime()}` : '';
+  }));
+  const out = [];
+  const emit = (ev, startDate) => {
+    const endDate = new Date(startDate.getTime() + ev.durMs);
+    out.push({
+      subject: ev.subject,
+      start: ev.allDay ? { dateTime: null, date: startDate.toISOString() } : { dateTime: startDate.toISOString(), date: null },
+      end: ev.allDay ? { dateTime: null, date: endDate.toISOString() } : { dateTime: endDate.toISOString(), date: null },
+      isAllDay: ev.allDay,
+      sensitivity: ev.sensitivity,
+    });
+  };
+  for (const ev of masters) {
+    if (!ev.rrule) { emit(ev, _icsToDate(ev.start)); continue; }
+    for (const wall of _icsExpand(ev.start, ev.rrule, now.getTime() - 2 * 86400000 - ev.durMs, horizon)) {
+      const d = _icsToDate({ ...ev.start, wall });
+      if (ev.exdates.includes(d.getTime()) || overridden.has(`${ev.uid}@${d.getTime()}`)) continue;
+      emit(ev, d);
+    }
+  }
+  overrides.forEach(ev => emit(ev, _icsToDate(ev.start)));
+  return out;
 }
 
 // Public CORS proxies are individually flaky (rate limits, outages, plan
@@ -4445,9 +5594,19 @@ const PROXIES=[
 // source id (va_rundown_tweaks/fetch), so the private ICS link never goes to the
 // browser or a third-party proxy. Public CORS proxies are only tried when
 // "Fall back to public CORS proxies" is enabled in the options.
+// A request that never answers (a connection that dropped without closing)
+// would otherwise leave its panel empty until the page is reloaded.
+const HA_FETCH_TIMEOUT_MS = 20000;
+function withTimeout(promise, ms, what) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${what} timed out after ${ms / 1000}s`)), ms); }),
+  ]).finally(() => clearTimeout(timer));
+}
 async function fetchSource(source, opts = {}) {
   try {
-    const res = await haWS({ type: 'va_rundown_tweaks/fetch', source });
+    const res = await withTimeout(haWS({ type: 'va_rundown_tweaks/fetch', source }), HA_FETCH_TIMEOUT_MS, `Fetching ${source}`);
     if (opts.validate && !opts.validate(res.text)) throw new Error('Response failed validation');
     return res.text;
   } catch (err) {
@@ -4486,9 +5645,15 @@ async function fetchViaProxy(url, opts={}){
 function _cacheSet(key, data){ try{ localStorage.setItem(key, JSON.stringify({data, ts:Date.now()})); } catch {} }
 function _cacheGet(key){ try{ const raw=localStorage.getItem(key); if(!raw) return null; return JSON.parse(raw).data; } catch { return null; } }
 
-let _calRetryTimer=null;
+let _calRetryTimer=null, _calFailStreak=0;
 function _clearCalRetry(){ if(_calRetryTimer){ clearTimeout(_calRetryTimer); _calRetryTimer=null; } }
-function _scheduleCalRetry(){ _clearCalRetry(); _calRetryTimer=setTimeout(loadCalendar, 60*1000); }
+// 15s, 30s, then every 60s — a failure right after the page loads (Home
+// Assistant still connecting, say) recovers quickly instead of in minutes.
+function _scheduleCalRetry(){
+  _clearCalRetry();
+  const delay = Math.min(60, 15 * 2 ** _calFailStreak++);
+  _calRetryTimer=setTimeout(loadCalendar, delay*1000);
+}
 
 // Renders into whichever of the desktop/mobile agenda containers exist —
 // both, normally, since both DOM trees are always present and only the
@@ -4496,27 +5661,118 @@ function _scheduleCalRetry(){ _clearCalRetry(); _calRetryTimer=setTimeout(loadCa
 function _agendaTargets(){
   return [document.getElementById('agenda-body'), document.getElementById('mob-agenda-body')].filter(Boolean);
 }
-function renderCalendarAll(events){ setModuleError('agenda', false); _agendaTargets().forEach(el=>renderCalendar(el,events)); }
-function _agendaError(msg){ setModuleError('agenda', true); _agendaTargets().forEach(el=>{ el.innerHTML=`<span style="font-size:var(--t-xs);color:var(--text-faint);">${msg}</span>`; }); }
+function renderCalendarAll(events){ _agendaDiag.rendered=events; _agendaShow(); setModuleError('agenda', false); _agendaTargets().forEach(el=>renderCalendar(el,events)); }
+function _agendaMessage(msg){ return `<span class="agenda-status" style="font-size:var(--t-xs);color:var(--text-faint);">${msg}</span>`; }
+function _agendaError(msg){ setModuleError('agenda', true); _agendaTargets().forEach(el=>{ el.innerHTML=_agendaMessage(msg); }); }
+// Only fills a panel that has nothing in it yet; a refresh keeps showing
+// the current events until the new ones arrive.
+function _agendaLoading(){ _agendaTargets().forEach(el=>{ if(!el.textContent.trim()) el.innerHTML=_agendaMessage('Loading calendar…'); }); }
 
+// v2: all-day dates are local midnight and repeating events are expanded.
+// Agenda diagnostics: tap the Agenda heading 5 times to see what this
+// screen fetched, parsed and rendered (for screens without a console).
+const _agendaDiag={ load:null, error:'', rendered:null };
+let _agendaDiagTaps=[];
+function _agendaDiagTap(){
+  const now=Date.now();
+  _agendaDiagTaps=_agendaDiagTaps.filter(t=>now-t<3000); _agendaDiagTaps.push(now);
+  if(_agendaDiagTaps.length>=5){ _agendaDiagTaps=[]; showAgendaDiag(); }
+}
+function showAgendaDiag(){
+  document.getElementById('agenda-diag')?.remove();
+  const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
+  const ev=_agendaDiag.rendered||[], now=new Date();
+  const when=e=>e.start?.dateTime||e.start?.date;
+  const upcoming=ev.filter(e=>new Date(e.end?.dateTime||e.end?.date||when(e))>now).sort((a,b)=>new Date(when(a))-new Date(when(b)));
+  const cached=_calCached();
+  let tz=''; try{ tz=Intl.DateTimeFormat().resolvedOptions().timeZone; }catch{}
+  let intl=''; try{ intl=_icsWallToDate({y:2026,mo:10,d:2,h:11,mi:0,s:0},'America/New_York').toISOString(); }catch(e){ intl='ERROR '+e.message; }
+  const L=_agendaDiag.load;
+  const lines=[
+    `Browser: ${navigator.userAgent}`,
+    `Clock: ${now.toString()} | timezone ${tz} | Intl check (expect 2026-11-02T16:00:00.000Z): ${intl}`,
+    L ? `Last fetch: ${L.at}, ${L.ms} ms, ${L.bytes} bytes, ${L.vevents} VEVENT, ${L.rrules} RRULE -> parsed ${L.parsed} | feed generated ${L.generated}` : 'Last fetch: none yet',
+    `Last error: ${_agendaDiag.error||'none'}`,
+    `Showing ${ev.length} events (${upcoming.length} upcoming) | saved copy: ${cached?cached.length:0} events`,
+    'Next up:', ...upcoming.slice(0,8).map(e=>`  ${when(e)}  ${e.subject}`),
+    L ? `Feed start: ${L.sample.replace(/\r?\n/g,' \u23CE ')}` : '',
+  ];
+  const box=document.createElement('div');
+  box.id='agenda-diag';
+  box.style.cssText='position:fixed;inset:4vh 4vw;z-index:10001;overflow:auto;padding:16px 20px;background:rgba(5,6,8,.96);border:1px solid rgba(255,255,255,.3);border-radius:6px;color:#e2e4e6;font:13px/1.5 monospace;white-space:pre-wrap;word-break:break-word;';
+  box.innerHTML=`<div style="font:600 15px sans-serif;margin-bottom:8px">Agenda diagnostics — tap to close</div>${esc(lines.join('\n'))}`;
+  box.onclick=()=>box.remove();
+  document.body.appendChild(box);
+}
+
+// v3: copies saved under earlier keys may have come from cut-off downloads.
+const CAL_CACHE_KEY='rundown_cal_cache_v3';
+// How long a complete copy may stand in for a calendar that won't load.
+const CAL_CACHE_MAX_AGE_MS=6*60*60*1000;
+function _calCached(){
+  try{
+    const c=JSON.parse(localStorage.getItem(CAL_CACHE_KEY));
+    return c && Date.now()-c.ts<CAL_CACHE_MAX_AGE_MS && c.data && c.data.length ? c.data : null;
+  }catch{ return null; }
+}
+// Nothing trustworthy to show: take the Agenda off the screen entirely
+// (the retry brings it back) rather than show a partial or empty list.
+function _agendaHide(){
+  _agendaAvailable=false;
+  setModuleError('agenda', true);
+  document.body.classList.add('agenda-unavailable');
+}
+function _agendaShow(){
+  _agendaAvailable=true;
+  document.body.classList.remove('agenda-unavailable');
+}
+let _calLoading=false, _calEmptyStreak=0;
 async function loadCalendar(){
+  // The 5-minute refresh and a pending retry can land together; one load
+  // at a time keeps an older response from overwriting a newer one.
+  if(_calLoading) return;
+  _calLoading=true;
+  try { await _loadCalendar(); } finally { _calLoading=false; }
+}
+async function _loadCalendar(){
   _clearCalRetry();
   if(CFG.icsConfigured){
+    _agendaLoading();
     try{
-      const raw=await fetchSource('ics', { url: CFG.icsUrl, validate: t => t.includes('BEGIN:VCALENDAR') });
+      const t0=performance.now();
+      // Must end properly too: a cut-off download parses "fine" but silently
+      // loses every event after the cut.
+      const raw=await fetchSource('ics', { url: CFG.icsUrl, validate: t => t.includes('BEGIN:VCALENDAR') && t.trimEnd().endsWith('END:VCALENDAR') });
       // Defensive: if a proxy ever wraps the raw file in its own preamble
       // (a couple have, historically), find the real start instead of
       // assuming byte 0 is it.
       const start=raw.indexOf('BEGIN:VCALENDAR');
       const events=parseICS(start>0 ? raw.slice(start) : raw);
+      _agendaDiag.load={ at:new Date().toLocaleString(), ms:Math.round(performance.now()-t0), bytes:raw.length,
+        vevents:(raw.match(/BEGIN:VEVENT/g)||[]).length, rrules:(raw.match(/\nRRULE[:;]/g)||[]).length,
+        parsed:events.length, sample:raw.slice(0, 400),
+        generated:(raw.match(/^DTSTAMP:(\S+)/gm)||[]).map(l=>l.slice(8)).sort().pop()||'unknown' };
+      const cached=_calCached();
+      // A feed that suddenly has no events at all is far more often a
+      // hiccup on the publishing side than a calendar that was emptied:
+      // keep the last good copy for a couple of checks before believing it.
+      if(!events.length && cached && cached.length && ++_calEmptyStreak < 3){
+        console.warn('Calendar feed came back with no events; showing the last good copy and checking again soon');
+        renderCalendarAll(cached);
+        _scheduleCalRetry();
+        return;
+      }
+      _calEmptyStreak=0; _calFailStreak=0;
       renderCalendarAll(events);
-      _cacheSet('rundown_cal_cache', events);
+      _cacheSet(CAL_CACHE_KEY, events);
+      console.info(`Calendar: ${events.length} events from the feed in ${Math.round(performance.now()-t0)} ms`);
       return;
     } catch (err) {
       console.error('Calendar (ICS) load failed:', err);
-      const cached=_cacheGet('rundown_cal_cache');
-      if(cached && cached.length) renderCalendarAll(cached);
-      else _agendaError('ICS calendar unavailable');
+      _agendaDiag.error=`${new Date().toLocaleTimeString()} ${err && (err.stack || err.message) || err}`.slice(0, 600);
+      const cached=_calCached();
+      if(cached) renderCalendarAll(cached);
+      else _agendaHide();
       _scheduleCalRetry();
       return;
     }
@@ -4526,14 +5782,15 @@ async function loadCalendar(){
       const r=await fetch(CFG.outlookUrl,{headers:{Authorization:CFG.outlookToken}});
       if(!r.ok) throw new Error('HTTP '+r.status);
       const events=(await r.json()).value||[];
+      _calFailStreak=0;
       renderCalendarAll(events);
-      _cacheSet('rundown_cal_cache', events);
+      _cacheSet(CAL_CACHE_KEY, events);
       return;
     } catch (err) {
       console.error('Calendar (Graph) load failed:', err);
-      const cached=_cacheGet('rundown_cal_cache');
-      if(cached && cached.length) renderCalendarAll(cached);
-      else _agendaError('Calendar unavailable');
+      const cached=_calCached();
+      if(cached) renderCalendarAll(cached);
+      else _agendaHide();
       _scheduleCalRetry();
       return;
     }
@@ -4542,15 +5799,21 @@ async function loadCalendar(){
 }
 function renderCalendar(el,events){
   const now=new Date();
+  const startOf=e=>new Date(e.start?.dateTime||e.start?.date);
+  // Still showing until it ends: today's all-day events and meetings
+  // already under way stay on the agenda.
+  const endOf=e=>new Date(e.end?.dateTime||e.end?.date||e.start?.dateTime||e.start?.date);
   const items=events
-    .filter(e=>new Date(e.start?.dateTime||e.start?.date)>=now)
-    .sort((a,b)=>new Date(a.start?.dateTime||a.start?.date)-new Date(b.start?.dateTime||b.start?.date))
+    .filter(e=>{ const end=endOf(e); return isNaN(end) ? startOf(e)>=now : end>now; })
+    .sort((a,b)=>startOf(a)-startOf(b))
     .slice(0,14);
-  if(!items.length){ el.innerHTML=''; return; }
+  if(!items.length){ el.innerHTML=_agendaMessage('No upcoming events'); return; }
+  const todayStart=new Date(now.getFullYear(),now.getMonth(),now.getDate());
   const mm=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const dd=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   el.innerHTML=items.map(ev=>{
-    const start=new Date(ev.start?.dateTime||ev.start?.date);
+    // A multi-day event that began earlier still reads as today's.
+    const began=startOf(ev), start=began<todayStart?todayStart:began, carried=began<todayStart;
     const today=start.toDateString()===now.toDateString();
     const diff=Math.floor((new Date(start.getFullYear(),start.getMonth(),start.getDate())-new Date(now.getFullYear(),now.getMonth(),now.getDate()))/86400000);
     const dateLbl=today?'':(diff===1?'Tmrw':diff<7?dd[start.getDay()]:`${mm[start.getMonth()]} ${start.getDate()}`);
@@ -4558,7 +5821,7 @@ function renderCalendar(el,events){
     const title=isPriv?'— Private —':(ev.subject||'Event');
     let h=start.getHours(),ap=CFG.use24h?'':(h>=12?'p':'a'); if(!CFG.use24h) h=h%12||12;
     const m2=start.getMinutes();
-    const time=ev.isAllDay?'':(CFG.use24h?`${pad(h)}:${pad(m2)}`:`${h}${m2?':'+pad(m2):''}${ap}`);
+    const time=(ev.isAllDay||carried)?'':(CFG.use24h?`${pad(h)}:${pad(m2)}`:`${h}${m2?':'+pad(m2):''}${ap}`);
     const whenParts=[today?`<span class="tag-now">Today</span>`:dateLbl,time].filter(Boolean).join(' ');
     return `<div class="agenda-row fi"><span class="a-title${isPriv?' priv':''}">${title}</span><span class="a-when">${whenParts}</span></div>`;
   }).join('');
@@ -4869,7 +6132,9 @@ function mergeCfg(d) {
   if (d.todoShowUndated != null)  CFG.todoShowUndated = !!d.todoShowUndated;
   if (d.haFrontDoorEntity != null) CFG.haFrontDoorEntity = d.haFrontDoorEntity;
   if (d.haFrontDoorOperatorEntity != null) CFG.haFrontDoorOperatorEntity = d.haFrontDoorOperatorEntity;
-  if (d.haBroadcastEntity != null) CFG.haBroadcastEntity = d.haBroadcastEntity;
+  if (d.haBackDoorEntity != null) CFG.haBackDoorEntity = d.haBackDoorEntity;
+  if (d.haBackDoorOperatorEntity != null) CFG.haBackDoorOperatorEntity = d.haBackDoorOperatorEntity;
+  if (d.haDoorbellEntity != null) CFG.haDoorbellEntity = d.haDoorbellEntity;
   if (d.haThermostatEntity != null) CFG.haThermostatEntity = d.haThermostatEntity;
   if (d.weatherSource != null)     CFG.weatherSource = d.weatherSource;
   if (d.weatherEntity != null)     CFG.weatherEntity = d.weatherEntity;
@@ -4888,7 +6153,7 @@ function mergeCfg(d) {
   if (d.configHash != null)        CFG.configHash = d.configHash;
   if (d.textScale != null)         CFG.textScale = Number(d.textScale) || 1;
   if (d.textShadowEnabled != null) CFG.textShadowEnabled = !!d.textShadowEnabled;
-  if (d.wxIntelliStar != null)     CFG.wxIntelliStar = !!d.wxIntelliStar;
+  if (d.theme != null)             CFG.theme = d.theme;
   if (d.wxCityName != null)        CFG.wxCityName = d.wxCityName;
   // The module list is chosen in the integration options, so take it as-is.
   if (Array.isArray(d.mobileModules)) CFG.mobileModules = [...d.mobileModules];

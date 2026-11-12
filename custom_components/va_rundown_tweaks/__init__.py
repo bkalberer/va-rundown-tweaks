@@ -20,6 +20,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 
+from .announcements import async_setup_announcements
 from .const import (
     CONF_CLOCK_BACKGROUND,
     CONF_CLOCK_THERMOSTAT,
@@ -43,6 +44,12 @@ from .frontend import (
     async_sync_panel,
 )
 from .http import RundownPhotoView, RundownStaticView
+from .pairing import (
+    DATA_PAIRING,
+    async_register_pair_panel,
+    async_remove_pair_panel,
+    async_setup_pairing,
+)
 from .rundown_config import merged_options
 from .view_assist import (
     ViewAssistNotReady,
@@ -93,6 +100,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.http.register_view(RundownStaticView())
     hass.http.register_view(RundownPhotoView())
     async_register_websocket_commands(hass)
+    await async_setup_pairing(hass)
+    async_setup_announcements(hass)
     return True
 
 
@@ -135,6 +144,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up (or resume, after being disabled) View Assist Rundown Tweaks."""
     await async_sync_lovelace_resources(hass, entry.options)
     await async_sync_panel(hass, entry.options)
+    await async_register_pair_panel(hass)
     _async_register_services(hass)
 
     # View Assist creates its dashboard during its own startup, so wait until
@@ -187,6 +197,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     is loaded. Enabling it again reinstalls everything from the options.
     """
     async_remove_panel(hass)
+    async_remove_pair_panel(hass)
     for service in (SERVICE_INSTALL_VA_ASSETS, SERVICE_REMOVE_VA_ASSETS):
         hass.services.async_remove(DOMAIN, service)
     hass.data.get(DATA_LAST_OPTIONS, {}).pop(entry.entry_id, None)
@@ -196,5 +207,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Remove everything the integration added when it is deleted."""
+    """Remove everything the integration added when it is deleted.
+
+    That includes the Rundown Display user, which signs out every paired
+    TV or kiosk display.
+    """
     await _async_withdraw_frontend(hass)
+    if (pairing := hass.data.get(DATA_PAIRING)) is not None:
+        await pairing.async_remove_all()

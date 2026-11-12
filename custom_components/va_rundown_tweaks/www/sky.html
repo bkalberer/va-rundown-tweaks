@@ -82,124 +82,115 @@ canvas#glcanvas { position:fixed; inset:0; width:100vw; height:100vh; display:bl
 attribute vec2 a_pos;
 void main(){ gl_Position=vec4(a_pos,0.,1.); }
 </script>
+
+<!--
+  CLOUD PASS: renders cloud density (R) and fog density (G) into a small
+  offscreen texture that the sky pass upsamples. Clouds are soft, so a
+  quarter of the pixels is visually indistinguishable, and the expensive
+  noise runs 4x less often.
+-->
+<script id="cloudfrag" type="x-shader/x-fragment">
+precision mediump float;
+uniform vec2        u_res;
+uniform highp vec4  u_cloudOff; // x drift: layer1 base, layer1 detail, layer2 base, layer2 detail
+uniform highp vec3  u_fogOff;
+uniform vec4        u_layer1;   // coverage, scale, domain warp, overall amount
+uniform vec3        u_layer2;   // coverage, scale, weight
+uniform vec4        u_shape;    // upper threshold, erosion, detail scale, wisps
+uniform float       u_fog;
+
+// Hash internals must be highp: intermediate products reach ~2000+, where
+// mediump ULP ≈ 2 and adjacent pixels hash identically (block artifacts).
+float h21(highp vec2 p){ highp vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
+
+// The lattice repeats every 256 cells and fbm's rotate-and-scale matrix is
+// integer, so noise(p + 256) == noise(p) exactly. That lets JS wrap every
+// drift offset into [0,256) forever with no seam, keeping coordinates small.
+float n2(highp vec2 p){
+  highp vec2 i=mod(floor(p),256.); vec2 f=fract(p); f=f*f*(3.-2.*f);
+  highp vec2 j=mod(i+1.,256.);
+  return mix(mix(h21(i),h21(vec2(j.x,i.y)),f.x),mix(h21(vec2(i.x,j.y)),h21(j),f.x),f.y);
+}
+float fbm(highp vec2 p){ float v=0.,a=.5; for(int k=0;k<2;k++){ v+=a*n2(p); p=mat2(2.,-1.,1.,2.)*p+vec2(1.7,9.2); a*=.5; } return v; }
+
+float cloudLayer(highp vec2 st, float sc, highp float offBase, highp float offDetail, float cov, float warp){
+  highp vec2 q = st*sc + vec2(offBase, 0.);
+  float d = fbm(q);
+  if(warp > .001){
+    vec2 w = vec2(d, fbm(q + vec2(3.9,1.7)));
+    d = mix(d, fbm(q + 2.4*w + vec2(1.7,9.2)), warp);
+  }
+  float det = fbm(st*sc*u_shape.z + vec2(offDetail, 0.));
+  // Subtractive erosion carves crisp, billowy edges out of the base shape
+  float core = smoothstep(.55 - cov, u_shape.x, d - det*u_shape.y);
+  float wisp = smoothstep(.65 - cov*.5, .75, det) * u_shape.w;
+  return clamp(core + wisp*(1. - core), 0., 1.);
+}
+
+void main(){
+  vec2 uv = gl_FragCoord.xy / u_res;
+  float density = 0.;
+  float mask = smoothstep(.05,.35,uv.y) * smoothstep(.95,.75,uv.y) * u_layer1.w;
+  if(mask > .001){
+    // Pseudo-perspective flattens distant clouds; centred so scale changes zoom from mid-screen
+    vec2 st = vec2(uv.x - .5, uv.y*(.6 + uv.y*.4) - .5);
+    float d1 = cloudLayer(st, u_layer1.y, u_cloudOff.x, u_cloudOff.y, u_layer1.x, u_layer1.z);
+    float d2 = cloudLayer(st, u_layer2.y, u_cloudOff.z, u_cloudOff.w, u_layer2.x, 0.);
+    density = max(d1, d2*u_layer2.z) * mask;
+  }
+  float f = 0.;
+  if(u_fog > .001){
+    f = smoothstep(.16, .62, fbm(uv*2.8 + vec2(u_fogOff.x, 0.)) * fbm(uv*4.2 + u_fogOff.yz));
+  }
+  gl_FragColor = vec4(density, f, 0., 1.);
+}
+</script>
+
 <script id="frag" type="x-shader/x-fragment">
 // mediump is 2-4x faster on Android (Mali/Adreno); ample precision for sky rendering
 precision mediump float;
+// Anything that depends only on time of day or weather (sun/moon position,
+// sky gradient, tints) is computed once per frame in JS, not per pixel.
 uniform vec2        u_res;
-uniform highp float u_time; // highp: grows unbounded; mediump loses precision after ~60 s
-uniform float u_tod;        // 0..1 fraction of day (midnight=0, noon=0.5)
-uniform float u_sunrise;    // 0..1 fraction of day
-uniform float u_sunset;     // 0..1 fraction of day
-uniform float u_moonphase;  // 0..1 (0=new, 0.25=first quarter, 0.5=full, 0.75=last quarter)
-uniform int   u_scene;
-uniform float u_clouds;
-uniform float u_wind;
-uniform float u_rain;
-uniform float u_snow;
-uniform float u_storm;
-uniform float u_fog;
+uniform highp float u_time;    // stars twinkle + lightning only; all drift comes pre-integrated from JS
+uniform vec3        u_skyTop;
+uniform vec3        u_skyMid;
+uniform vec3        u_skyHor;
+uniform vec3        u_haze;    // horizon atmosphere colour
+uniform vec4        u_sunPos;  // xy position (0..1 uv), disc radius, visibility
+uniform vec3        u_sunCol;
+uniform vec4        u_moon;    // xy position (0..1 uv), phase (0 new, .5 full), visibility
+uniform vec2        u_light;   // sky brightness (0 night .. 1 midday), star visibility
+uniform sampler2D   u_clouds;  // R = cloud density, G = fog density
+uniform vec2        u_tone;    // cloud shading: dark (rain/storm/overcast), warm (dawn/dusk)
+uniform vec4        u_wx;      // rain, snow, storm, fog
+uniform vec2        u_rainShear;
+uniform highp vec2  u_rainPhase;
+uniform highp vec4  u_snowOff; // near layer xy, far layer xy (px)
+uniform float       u_sway;
 
 #define PI  3.14159265
 #define TAU 6.28318530
 
 // Hash functions — internal vars must be highp: intermediate products reach ~2000+,
 // where mediump ULP ≈ 2, causing adjacent pixels to hash identically → block artifacts.
-float h11(float p){ highp float hp=fract(p*.1031); hp*=hp+33.33; return fract(hp*(hp+hp)); }
-// NOTE on precision qualifiers below: GLSL applies the `precision mediump float;`
-// default to any *unqualified* declaration — including function parameters —
-// regardless of the precision of the value the caller passes in. u_time is a
-// highp uniform, but every function along the noise chain that took an
-// unqualified `float`/`vec2` was silently re-truncating it back to mediump at
-// the call boundary. mediump has ~10 bits of mantissa (exact integers only up
-// to ~2048), so after the page has been open a while, position/time values
-// built from u_time snap to coarse steps: clouds go blocky (wrong noise cell
-// from imprecise floor/fract) and rain freezes into static streaks (imprecise
-// mod() argument). p/t must stay highp end-to-end through this chain — see
-// wispyCloud/cloudDensity/fog/rainStreaks/snowLayer and main() below.
+// Parameters are highp too: an unqualified parameter takes the mediump default and
+// silently truncates highp pixel coordinates passed into it.
 float h21(highp vec2 p){ highp vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
 vec2  h22(highp vec2 p){ highp vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); p3+=dot(p3,p3.yzx+33.33); return fract((p3.xx+p3.yz)*p3.zy); }
 vec4  h14(float p){ highp vec4 p4=fract(vec4(p)*vec4(.1031,.1030,.0973,.1099)); p4+=dot(p4,p4.wzxy+33.33); return fract((p4.xxyz+p4.yzzw)*p4.zywx); }
 vec3  h23(highp vec2 p){ highp vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); p3+=dot(p3,p3.yzx+33.33); return fract((p3.xxy+p3.yzz)*p3.zyx); }
-
-// ── NOISE ────────────────────────────────────────────────────────
-// p is highp: it carries the unbounded, ever-growing time-scaled coordinate
-// from the cloud/fog callers. i (the cell index fed to the hash) must stay
-// highp too; f is just the 0..1 interpolation weight so mediump is plenty.
-float n2(highp vec2 p){ highp vec2 i=floor(p); vec2 f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
-// 2-octave fbm (was 3); no scale factor — thresholds are tuned to this range
-float fbm(highp vec2 p){ float v=0.,a=.5; mat2 r=mat2(.8,.6,-.6,.8); for(int i=0;i<2;i++){v+=a*n2(p);p=r*p*2.05+vec2(1.7,9.2);a*=.5;} return v; }
-// 2D vector warp: x and y offsets are decorrelated so neither axis tiles or repeats.
-// The cheap second fbm uses a fixed offset (3.9,1.7) rather than a full extra call.
-float wfbm(highp vec2 p){ vec2 q=vec2(fbm(p),fbm(p+vec2(3.9,1.7))); return fbm(p+2.4*q+vec2(1.7,9.2)); }
 
 // ── ASPECT ───────────────────────────────────────────────────────
 float AR(){ return u_res.x/u_res.y; }
 // Converts 0..1 UV to aspect-corrected centred coordinates
 vec2 toAsp(vec2 uv){ return vec2((uv.x-.5)*AR(), uv.y-.5); }
 
-// ── CELESTIAL POSITION (shared arc formula) ───────────────────────
-// t_norm: 0=body at east horizon, 0.5=body at peak, 1=body at west horizon
-vec2 celestialPos(float t_norm){
-  float a = clamp(t_norm*2.0-1.0, -1.0, 1.0); // -1=east, 0=noon, +1=west
-  return vec2(0.5 + a*0.40, 0.06 + (1.0-a*a)*0.76);
-}
-
-// Sun: travels from sunrise to sunset
-vec2 sunPos(){
-  float dayLen = u_sunset - u_sunrise;
-  float t_norm = clamp((u_tod - u_sunrise) / dayLen, 0.0, 1.0);
-  return celestialPos(t_norm);
-}
-
-// Moon phase shifts its rise time:
-//   phase 0 (new moon)  → rises at sunrise (near the sun)
-//   phase 0.5 (full)    → rises at sunset  (opposite the sun)
-vec2 moonPos(){
-  float dayLen   = u_sunset - u_sunrise;
-  float moonRise = mod(u_sunrise + u_moonphase * dayLen * 2.0, 1.0);
-  float moonSet  = mod(moonRise  + dayLen, 1.0);
-  float elapsed;
-  if(moonSet > moonRise){
-    // Arc doesn't cross midnight
-    elapsed = (u_tod - moonRise) / dayLen;
-  } else {
-    // Arc crosses midnight; fold time so moonRise is the origin
-    float afterMid = (u_tod < moonRise) ? u_tod + 1.0 - moonRise : u_tod - moonRise;
-    elapsed = afterMid / dayLen;
-  }
-  if(elapsed < 0.0 || elapsed > 1.0) return vec2(0.5, -0.25); // below horizon
-  return celestialPos(elapsed);
-}
-
 // ── SUN ──────────────────────────────────────────────────────────
-vec3 sunTint(){
-  float dayLen = u_sunset - u_sunrise;
-  float noon   = u_sunrise + dayLen*0.5;
-  float d      = clamp(abs(u_tod - noon) / (dayLen*0.5), 0., 1.);
-  return mix(vec3(1.,.93,.72), vec3(1.,.50,.07), d*d*d);
-}
-
-// Returns 0=night, 1=midday brightness
-float skyBrightness(){
-  float nightFd = 0.063;
-  float dayF    = clamp(
-    smoothstep(u_sunrise-nightFd, u_sunrise+nightFd*0.5, u_tod) *
-    smoothstep(u_sunset +nightFd, u_sunset -nightFd*0.5, u_tod), 0., 1.);
-  float dayLen  = u_sunset - u_sunrise;
-  float noon    = u_sunrise + dayLen*0.5;
-  float distNoon = clamp(abs(u_tod-noon)/(dayLen*0.5), 0., 1.);
-  return dayF * (1.0 - distNoon*distNoon*0.35);
-}
-
-vec3 drawSun(vec2 uv, float t){
-  vec2 sp    = toAsp(sunPos());
-  vec2 d     = toAsp(uv) - sp;
+vec3 drawSun(vec2 uv){
+  vec2 d     = toAsp(uv) - toAsp(u_sunPos.xy);
   float dist = length(d);
-  vec3  sc   = sunTint();
-  float dayLen = u_sunset - u_sunrise;
-  float noon   = u_sunrise + dayLen*0.5;
-  float isLow  = clamp(abs(u_tod-noon)/(dayLen*0.45), 0., 1.);
-  float rad    = mix(.022, .046, isLow);
+  float rad  = u_sunPos.z;
 
   // Layered Gaussian corona
   float g1 = exp(-dist*dist / (.38*.38)) * .32;
@@ -207,15 +198,14 @@ vec3 drawSun(vec2 uv, float t){
   float g3 = exp(-dist*dist / (.055*.055)) * .62;
   float disc = smoothstep(rad*1.6, rad*0.1, dist) * .90;
 
-  vec3 col = (g1 + g2 + g3) * sc * .55;
-  col += sc * disc;
+  vec3 col = (g1 + g2 + g3) * u_sunCol * .55;
+  col += u_sunCol * disc;
   return col;
 }
 
 // ── MOON with physically-correct phase shadow ─────────────────────
-vec3 drawMoon(vec2 uv, float t, vec2 mp){
-  if(mp.y <= -0.05) return vec3(0.);
-  vec2 mpAsp = toAsp(mp);
+vec3 drawMoon(vec2 uv){
+  vec2 mpAsp = toAsp(u_moon.xy);
   vec2 d    = toAsp(uv) - mpAsp;
   float dist = length(d);
   float rad  = .040;
@@ -251,7 +241,7 @@ vec3 drawMoon(vec2 uv, float t, vec2 mp){
   //
   // FIX 2: for waning phases, mirror the terminator (litEdge = -termX * ...)
   //        so waning gibbous shows most of disc lit, not mostly dark.
-  float phase    = u_moonphase;
+  float phase    = u_moon.z;
   float termX    = cos(phase * TAU);
   float discX    = d.x / rad;   // -1..1 across disc
   float discY    = d.y / rad;
@@ -291,87 +281,8 @@ float drawStars(vec2 uv, highp float t){
   return clamp(result,0.,1.);
 }
 
-// ── SKY COLOR ─────────────────────────────────────────────────────
-vec3 skyColor(float yNorm){
-  float sr   = u_sunrise;
-  float ss   = u_sunset;
-  float ghW  = 0.031;
-
-  float goldenSR = 1.0-smoothstep(0., ghW, abs(u_tod-sr));
-  float goldenSS = 1.0-smoothstep(0., ghW, abs(u_tod-ss));
-  float golden   = max(goldenSR, goldenSS);
-
-  float nightFade = 0.063;
-  float dayFactor  = clamp(
-    smoothstep(sr-nightFade, sr+nightFade*0.5, u_tod) *
-    smoothstep(ss+nightFade, ss-nightFade*0.5, u_tod), 0., 1.);
-  float nightFactor = 1.0 - dayFactor;
-
-  vec3 dayTop     = vec3(.10,.32,.70);
-  vec3 dayMid     = vec3(.22,.52,.86);
-  vec3 dayHorizon = vec3(.55,.76,.94);
-
-  vec3 ghTop     = vec3(.20,.20,.42);
-  vec3 ghMid     = vec3(.44,.26,.38);
-  vec3 ghHorizon = vec3(.78,.40,.10);
-
-  vec3 nightTop     = vec3(.004,.007,.020);
-  vec3 nightMid     = vec3(.008,.015,.038);
-  vec3 nightHorizon = vec3(.015,.028,.060);
-
-  vec3 dayCol   = yNorm>.45 ? mix(dayMid,dayTop,(yNorm-.45)/.55)       : mix(dayHorizon,dayMid,yNorm/.45);
-  vec3 ghCol    = yNorm>.45 ? mix(ghMid,ghTop,(yNorm-.45)/.55)         : mix(ghHorizon,ghMid,yNorm/.45);
-  vec3 nightCol = yNorm>.45 ? mix(nightMid,nightTop,(yNorm-.45)/.55)   : mix(nightHorizon,nightMid,yNorm/.45);
-
-  vec3 c = mix(dayCol, ghCol, golden*dayFactor);
-  c      = mix(c,      ghCol, golden*nightFactor*0.4);
-  c      = mix(c, nightCol, nightFactor);
-  return c;
-}
-
-// ── CLOUD FUNCTIONS ───────────────────────────────────────────────
-float wispyCloud(vec2 uv, highp float t, float cov, float sc, bool warp){
-  // Pseudo-perspective: flattens and scales distant clouds near the horizon
-  vec2 st = vec2(uv.x, uv.y * (0.6 + uv.y * 0.4));
-
-  highp vec2 q = st*sc + vec2(t*(0.005 + u_wind * 0.0015), 0.);
-  float d = warp ? wfbm(q) : fbm(q);  // skip domain warp on cheaper layers
-
-  highp vec2 q2 = st*sc*2.2 + vec2(t*(0.003 + u_wind * 0.001)+3.1, 0.);
-  float det = fbm(q2);
-  
-  // Subtractive erosion: tears the noise apart for cirrus-like wind streaks
-  float shape = d - det * 0.3;
-  float core = smoothstep(0.55 - cov, 0.65, shape); // upper was 0.75; fbm peak is now ~0.75
-
-  // Isolated softer wisps trailing the core
-  float wisp = smoothstep(0.65 - cov*0.5, 0.75, det) * 0.4; // upper was 0.90
-  
-  return clamp(core + wisp*(1.0 - core), 0., 1.);
-}
-
-float cloudDensity(vec2 uv, highp float t, float cov, float sc, bool warp){
-  // Pseudo-perspective
-  vec2 st = vec2(uv.x, uv.y * (0.6 + uv.y * 0.4));
-
-  highp vec2 q = st*sc + vec2(t*(0.007 + u_wind * 0.0015), 0.);
-  float base = warp ? wfbm(q) : fbm(q);
-
-  highp vec2 q2 = st*sc*1.7 + vec2(t*(0.004 + u_wind * 0.001)+4.1, 0.);
-  float det = fbm(q2);
-  
-  // Subtractive erosion: instead of additive blurring, subtracting high-freq 
-  // noise carves out crisp edges and creates organic, billowy shapes.
-  float shape = base - det * 0.35;
-  
-  // By tightening the threshold around the eroded noise, we naturally 
-  // achieve flatter bottoms and puffier tops as the lower values fall off.
-  float density = smoothstep(0.55 - cov, 0.68, shape); // upper was 0.80; 2-oct fbm peaks ~0.75
-  
-  return clamp(density, 0., 1.);
-}
-
-vec3 cloudShade(float density, float yNorm, bool stormy, bool warm,
+// ── CLOUD SHADING ─────────────────────────────────────────────────
+vec3 cloudShade(float density, float yNorm, float dark, float warm,
                 float skyBright, vec3 sunCol){
   float T = exp(-density * 6.5);
 
@@ -379,27 +290,20 @@ vec3 cloudShade(float density, float yNorm, bool stormy, bool warm,
   vec3 nightMid    = vec3(.22,.25,.34);
   vec3 nightBright = vec3(.36,.40,.50);
 
-  vec3 db, mt, bt;
-  if(stormy){
-    db = mix(nightShadow, vec3(.32,.34,.40), skyBright);
-    mt = mix(nightMid,    vec3(.44,.47,.53), skyBright);
-    bt = mix(nightBright, vec3(.55,.59,.64), skyBright);
-  } else if(warm){
-    db = mix(nightShadow, vec3(.34,.26,.34), skyBright);
-    mt = mix(nightMid,    vec3(.58,.45,.52), skyBright);
-    bt = mix(nightBright, vec3(.80,.66,.58), skyBright);
-  } else {
-    db = mix(nightShadow, vec3(.60,.64,.72), skyBright);
-    mt = mix(nightMid,    vec3(.88,.91,.96), skyBright);
-    bt = mix(nightBright, vec3(1.0, 1.0, 1.0), skyBright);
-  }
+  vec3 dayShadow = mix(mix(vec3(.60,.64,.72), vec3(.32,.34,.40), dark), vec3(.34,.26,.34), warm);
+  vec3 dayMid    = mix(mix(vec3(.88,.91,.96), vec3(.44,.47,.53), dark), vec3(.58,.45,.52), warm);
+  vec3 dayBright = mix(mix(vec3(1.0,1.0,1.0), vec3(.55,.59,.64), dark), vec3(.80,.66,.58), warm);
 
-  // Volume-based mixing: thicker parts catch more light (bt), 
+  vec3 db = mix(nightShadow, dayShadow, skyBright);
+  vec3 mt = mix(nightMid,    dayMid,    skyBright);
+  vec3 bt = mix(nightBright, dayBright, skyBright);
+
+  // Volume-based mixing: thicker parts catch more light (bt),
   // thinner parts stay in the mid-tone (mt) or shadow (db).
   float volume = smoothstep(0.1, 0.9, density);
   vec3 col = mix(db, mt, volume);
   col = mix(col, bt, volume * volume * (0.4 + 0.6 * yNorm));
-  
+
   // Increase cloud internal luminance based on sky brightness (subsurface scattering look)
   float dayTransmission = mix(0.50, 0.82, skyBright);
   col *= mix(1.0, dayTransmission, 1.0 - T);
@@ -407,42 +311,32 @@ vec3 cloudShade(float density, float yNorm, bool stormy, bool warm,
   float silver = smoothstep(.55,.0,density) * smoothstep(.0,.6,yNorm) * skyBright;
   col += sunCol * silver * (0.35 + skyBright * 0.45);
 
-  if(warm){
-    float bg = smoothstep(.5,.0,yNorm)*density*skyBright*.6;
-    col = mix(col, vec3(.92,.52,.28)*1.1, bg*.45);
-  }
+  float bg = smoothstep(.5,.0,yNorm)*density*skyBright*.6;
+  col = mix(col, vec3(.92,.52,.28)*1.1, bg*.45*warm);
   return col;
 }
 
 // ── RAIN ─────────────────────────────────────────────────────────
-// fc and t are highp: fc carries raw pixel coords (can exceed mediump's exact
-// range on large/high-DPI canvases) and t*speed*60 grows large as the page
-// stays open; either losing precision makes `along` (and therefore the mod-
-// wrapped streak position) freeze into static steps instead of animating —
-// see the note above n2/h21 for why the parameter qualifier itself matters.
-float rainStreaks(highp vec2 fc, highp float t, float leanDeg, float speed, float seed){
-  float sh=tan(leanDeg*PI/180.0);
-  float colX=fc.x+fc.y*sh; float colPx=9.; float colIdx=floor(colX/colPx);
+// Every column repeats every 200px (longer than the longest streak), so the
+// JS-integrated phase can wrap at 200 with no visible jump.
+float rainStreaks(highp vec2 fc, float shear, highp float phase, float seed){
+  highp float colX=fc.x+fc.y*shear; float colPx=9.; float colIdx=floor(colX/colPx);
   vec4 r = h14(colIdx*1.3+seed*77.7);
-  float phase=r.x;
   float xJit=(r.y-.5)*colPx*.5;
   float xLocal=mod(colX+xJit,colPx)-colPx*.5;
   float sLen=22.+28.*r.z;
-  highp float along=mod(fc.y+t*speed*60.+phase*700.,150.+sLen);
+  highp float along=mod(fc.y+phase+r.x*700.,200.);
   return smoothstep(0.,5.,float(along))*smoothstep(sLen,sLen*.3,float(along))*exp(-xLocal*xLocal/(1.3*1.3))*(0.38+0.62*r.w);
 }
 
 // ── SNOW ─────────────────────────────────────────────────────────
-// Same precision chain as rain above: fc, t, and every local derived from
-// them before the final floor()/fract() (sx, sc, cell, nc) must stay highp
-// or flakes freeze/tear apart after the page has been open a while.
-float snowLayer(highp vec2 fc, highp float t, float seed, float cellPx, float rMin, float rMax, float spd, float sway, float blur, float wind){
-  highp float sx=fc.x - t * wind * (cellPx / 15.0) + sin(t*0.45+seed*3.7)*sway;
-  highp float sy=fc.y+t*spd;
-  highp vec2 sc=vec2(sx,sy); highp vec2 cell=floor(sc/cellPx); vec2 local=fract(sc/cellPx); float result=0.;
+// Flake cells repeat every 64 cells so JS can wrap the drift offset at 64*cellPx.
+float snowLayer(highp vec2 fc, highp vec2 off, float seed, float cellPx, float rMin, float rMax, float sway, float blur){
+  highp vec2 sc=vec2(fc.x - off.x + sin(u_sway+seed*3.7)*sway, fc.y + off.y);
+  highp vec2 cell=floor(sc/cellPx); vec2 local=fract(sc/cellPx); float result=0.;
   for(int iy=-1;iy<=1;iy++){for(int ix=-1;ix<=1;ix++){
     highp vec2 nc=cell+vec2(float(ix),float(iy));
-    vec3 h=h23(nc+seed*3.71);
+    vec3 h=h23(mod(nc,64.)+seed*3.71);
     if(h.z<.45) continue;
     float r_size = (h.z - 0.45) / 0.55;
     float fr=rMin+(rMax-rMin)*r_size;
@@ -453,153 +347,63 @@ float snowLayer(highp vec2 fc, highp float t, float seed, float cellPx, float rM
   return clamp(result,0.,1.);
 }
 
-// ── FOG ──────────────────────────────────────────────────────────
-float fog(vec2 uv, highp float t){
-  float f1=fbm(uv*2.8+vec2(t*.010,0.))*fbm(uv*4.2+vec2(-t*.007,t*.003));
-  return smoothstep(.16,.62,f1);
-}
-
 // ── MAIN ─────────────────────────────────────────────────────────
 void main(){
   vec2 uv              = gl_FragCoord.xy / u_res;
-  highp vec2 fragCoord = gl_FragCoord.xy; // stays highp: feeds rain/snow, see notes above
-  highp float t        = u_time;          // stays highp: feeds the whole cloud/rain/snow/fog chain
+  highp vec2 fragCoord = gl_FragCoord.xy;
+  highp float t        = u_time;
+  float rain = u_wx.x, snow = u_wx.y, storm = u_wx.z, fog = u_wx.w;
 
-  bool isClearDay=u_scene==0, isNight=u_scene==1, isDawn=u_scene==2, isDusk=u_scene==3;
-  bool isCloudy=u_scene==4, isOvercast=u_scene==5, isRain=u_scene==6;
-  bool isStorm=u_scene==7, isSnow=u_scene==8, isFog=u_scene==9;
-  bool isWarm = isDawn || isDusk;
-  bool isDark  = isRain || isStorm || isOvercast;
+  vec3 sky = uv.y>.45 ? mix(u_skyMid,u_skyTop,(uv.y-.45)/.55) : mix(u_skyHor,u_skyMid,uv.y/.45);
 
-  // ── DYNAMIC SKY ──────────────────────────────────────────────
-  vec3 sky;
-  if(isClearDay || isNight || isDawn || isDusk){
-    sky = skyColor(uv.y);
-  } else {
-    vec3 skyTop, skyMid, skyHorizon;
-    if(isCloudy)         { skyTop=vec3(.14,.20,.32); skyMid=vec3(.22,.30,.46); skyHorizon=vec3(.38,.48,.62); }
-    else if(isOvercast)  { skyTop=vec3(.12,.14,.18); skyMid=vec3(.18,.20,.26); skyHorizon=vec3(.30,.34,.42); }
-    else if(isRain)      { skyTop=vec3(.10,.12,.16); skyMid=vec3(.18,.22,.28); skyHorizon=vec3(.28,.32,.40); }
-    else if(isStorm)     { skyTop=vec3(.02,.03,.05); skyMid=vec3(.04,.06,.10); skyHorizon=vec3(.08,.12,.18); }
-    else if(isSnow)      { skyTop=vec3(.68,.70,.74); skyMid=vec3(.66,.72,.80); skyHorizon=vec3(.54,.62,.72); }
-    else                 { skyTop=vec3(.44,.48,.52); skyMid=vec3(.56,.60,.63); skyHorizon=vec3(.68,.70,.72); }
-    sky = uv.y>.45 ? mix(skyMid,skyTop,(uv.y-.45)/.55) : mix(skyHorizon,skyMid,uv.y/.45);
-  }
+  if(u_sunPos.w > .001) sky += drawSun(uv) * u_sunPos.w;
+  if(u_moon.w > .01)    sky += drawMoon(uv) * u_moon.w;
 
-  // ── SUN ───────────────────────────────────────────────────────
-  bool sunUp = u_tod > u_sunrise && u_tod < u_sunset;
-  if(sunUp && !isOvercast && !isStorm){
-    float dim = isCloudy ? .38 : (isSnow ? .38 : (isRain ? .12 : 1.0));
-    sky += drawSun(uv, t) * dim;
-  }
-
-  // ── MOON ──────────────────────────────────────────────────────
-  // FIX: isDaytime now correctly equals 1 at midday and 0 at night.
-  // Previously the sunset smoothstep arguments were reversed, causing
-  // isDaytime to be 0 all day and 1 all night (stars/moon were inverted).
-  float ghW      = 0.031;
-  float isDaytime = smoothstep(u_sunrise+ghW*0.5, u_sunrise+ghW*1.5, u_tod)
-                  * smoothstep(u_sunset +ghW*0.5, u_sunset -ghW*0.5, u_tod); // ← fixed: args reversed
-  float moonVis = clamp(1.0 - isDaytime*0.98, 0., 1.);
-  if(isRain||isStorm||isOvercast) moonVis = 0.;
-  vec2 mp = moonPos();
-  if(mp.y > -0.05 && moonVis > 0.01){
-    sky += drawMoon(uv, t, mp) * moonVis;
-  }
-
-  // ── STARS ──────────────────────────────────────────────────────
-  float starVis = clamp(1.0 - isDaytime, 0., 1.);
-  if(isRain||isStorm||isOvercast||isSnow||isFog) starVis = 0.;
-  if(isCloudy) starVis *= 0.05;
-  if(starVis > 0.01){
-    float sm = starVis * smoothstep(.30,.70, uv.y);
+  if(u_light.y > .01){
+    float sm = u_light.y * smoothstep(.30,.70, uv.y);
     sky += vec3(.90,.94,1.) * drawStars(uv,t) * sm;
   }
 
-  // ── CLOUDS ───────────────────────────────────────────────────
-  float density   = 0.;
-  float cloudMask = smoothstep(.05,.35,uv.y) * smoothstep(0.95,.75,uv.y);
-
-  if (cloudMask > 0.01 && !((isClearDay || isNight) && u_clouds < 0.01)) {
-    // Scale coverage based on the u_clouds uniform (0.4 for partly cloudy)
-    if(isCloudy){
-      float d1 = wispyCloud(uv, t,         0.15 + u_clouds * 0.38, 2.0, true);
-      float d2 = wispyCloud(uv, t*1.1+20., 0.10 + u_clouds * 0.28, 2.9, false); // plain fbm for d2
-      density  = max(d1, d2*0.62) * cloudMask;
-    } else {
-      float cov1, cov2, csc1, csc2; bool warpC=false;
-      if(isClearDay||isNight||isDawn||isDusk){
-        cov1=0.1 + u_clouds*0.2; cov2=0.05 + u_clouds*0.15; csc1=2.6; csc2=4.0;
-        if(isDawn||isDusk){ cov1=.44; cov2=.28; warpC=true; }
-      }
-      else if(isOvercast){ cov1=.38; cov2=.22; csc1=1.4; csc2=2.2; warpC=true; }
-      else if(isRain)    { cov1=.34; cov2=.18; csc1=1.5; csc2=2.2; warpC=true; }
-      else if(isStorm)   { cov1=.44; cov2=.28; csc1=1.3; csc2=1.9; warpC=true; }
-      else if(isSnow)    { cov1=.28; cov2=.12; csc1=1.7; csc2=2.6; warpC=true; }
-      else               { cov1=.36; cov2=.22; csc1=2.0; csc2=3.1; }
-      float d1 = cloudDensity(uv, t,         cov1, csc1, warpC);
-      float d2 = cloudDensity(uv, t*1.2+30., cov2, csc2, false); // d2 always plain fbm
-      density  = max(d1, d2*0.70) * cloudMask;
-    }
-  }
-
+  // ── CLOUDS (density from the low-res cloud pass) ─────────────
+  vec4 cf = texture2D(u_clouds, uv);
+  float density = cf.r;
   if(density > .004){
-    float yNorm     = smoothstep(.10, .90, uv.y);
-    float skyBright = skyBrightness();
-    vec3  cCol      = cloudShade(density, yNorm, isDark, isWarm, skyBright, sunTint());
-    sky = mix(sky, cCol, clamp(density, 0., 1.));
+    float yNorm = smoothstep(.10, .90, uv.y);
+    sky = mix(sky, cloudShade(density, yNorm, u_tone.x, u_tone.y, u_light.x, u_sunCol), density);
   }
 
   // ── FOG ──────────────────────────────────────────────────────
-  if(isFog){
-    float f = fog(uv, t);
-    sky = mix(sky, mix(vec3(.58,.62,.65), vec3(.78,.81,.83), uv.y), f*.84);
-    sky = mix(sky, vec3(.70,.73,.75), smoothstep(.38,.0,uv.y)*.72);
+  if(fog > .001){
+    sky = mix(sky, mix(vec3(.58,.62,.65), vec3(.78,.81,.83), uv.y), cf.g*.84*fog);
+    sky = mix(sky, vec3(.70,.73,.75), smoothstep(.38,.0,uv.y)*.72*fog);
   }
 
   // ── RAIN ─────────────────────────────────────────────────────
-  if(u_rain > 0.01){
-    float lean = 2.0 + u_wind * 0.4;
-    float spd  = 8.0 + u_wind * 0.3;
-    float r1=rainStreaks(fragCoord,t,lean,    spd,   0.)*.44;
-    float r2=rainStreaks(fragCoord,t,lean+2., spd*.9,1.)*.32; // boosted slightly to compensate for removed 3rd layer
-    vec3 rCol=isStorm?vec3(.44,.52,.64):vec3(.62,.70,.82);
-    sky+=rCol*(r1+r2)*u_rain;
-    sky*=1.-smoothstep(.50,.0,uv.y)*u_rain*0.25;
+  if(rain > 0.01){
+    float r1=rainStreaks(fragCoord,u_rainShear.x,u_rainPhase.x,0.)*.44;
+    float r2=rainStreaks(fragCoord,u_rainShear.y,u_rainPhase.y,1.)*.32;
+    vec3 rCol=mix(vec3(.62,.70,.82), vec3(.44,.52,.64), storm);
+    sky+=rCol*(r1+r2)*rain;
+    sky*=1.-smoothstep(.50,.0,uv.y)*rain*0.25;
   }
 
   // ── SNOW ─────────────────────────────────────────────────────
-  if(u_snow > 0.01){
-    // 2 layers instead of 3; bg layer removed (least visible, most costly)
-    float mg=snowLayer(fragCoord,t,1.,36.,3.5,7.0, 15.,9., 1.5, u_wind);
-    float fg=snowLayer(fragCoord,t,2.,60.,8.0,18.0,35.,13.,2.6, u_wind);
-    sky+=vec3(.96,.97,1.)*mg*.60 * u_snow; // slightly boosted to compensate
-    sky+=vec3(.94,.96,1.)*fg*.44 * u_snow;
+  if(snow > 0.01){
+    float mg=snowLayer(fragCoord,u_snowOff.xy,1.,36.,3.5,7.0, 9., 1.5);
+    float fg=snowLayer(fragCoord,u_snowOff.zw,2.,60.,8.0,18.0,13.,2.6);
+    sky+=vec3(.96,.97,1.)*mg*.60 * snow;
+    sky+=vec3(.94,.96,1.)*fg*.44 * snow;
   }
 
   // ── LIGHTNING ────────────────────────────────────────────────
-  if(isStorm){
+  if(storm > .001){
     float lt1=mod(t*.28,8.2); float fl=smoothstep(0.,.04,lt1)*smoothstep(.22,.12,lt1);
     fl+=smoothstep(0.,.03,mod(t*.28+4.1,8.2))*smoothstep(.16,.09,mod(t*.28+4.1,8.2))*.55;
-    sky=mix(sky,vec3(.76,.82,.94),fl*.52 * u_storm);
+    sky=mix(sky,vec3(.76,.82,.94),fl*.52 * storm);
   }
 
   // ── HORIZON ATMOSPHERE ───────────────────────────────────────
-  float hb=smoothstep(.26,.0,uv.y);
-  vec3 ha;
-  if(isStorm)     ha=vec3(.09,.10,.13);
-  else if(isRain) ha=vec3(.20,.23,.28);
-  else if(isSnow) ha=vec3(.48,.54,.62);
-  else if(isFog)  ha=vec3(.54,.57,.60);
-  else {
-    float nightFade=.063;
-    float dayF=clamp(smoothstep(u_sunrise-nightFade,u_sunrise+nightFade*.5,u_tod)*smoothstep(u_sunset+nightFade,u_sunset-nightFade*.5,u_tod),0.,1.);
-    float ghSR=1.-smoothstep(0.,.031,abs(u_tod-u_sunrise));
-    float ghSS=1.-smoothstep(0.,.031,abs(u_tod-u_sunset));
-    float gh=max(ghSR,ghSS)*dayF + max(ghSR,ghSS)*(1.-dayF)*0.4;
-    ha=mix(vec3(.015,.028,.060), mix(vec3(.60,.32,.08), vec3(.56,.76,.94), dayF), gh + dayF*(1.-gh));
-  }
-  sky = mix(sky, ha, hb*.44);
+  sky = mix(sky, u_haze, smoothstep(.26,.0,uv.y)*.44);
 
   // ── TONE MAP + GAMMA ─────────────────────────────────────────
   sky = max(sky, vec3(0.));
@@ -659,11 +463,16 @@ function weatherEntityId(hass) {
 
 // ── GL SETUP ──────────────────────────────────────────────────────
 const canvas = document.getElementById('glcanvas');
-const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+// No MSAA/depth/alpha: a full-screen quad gains nothing from them, and on
+// tile-based mobile GPUs they cost memory bandwidth every frame.
+const GL_OPTS = { antialias: false, depth: false, stencil: false, alpha: false };
+const gl = canvas.getContext('webgl', GL_OPTS) || canvas.getContext('experimental-webgl', GL_OPTS);
 
 // Render at 65% resolution — bigger GPU win than 75%; CSS stretching is seamless.
 // At 65% the pixel count is ~42% of native vs ~56% at 75%.
 const RENDER_SCALE = 0.65;
+// Clouds and fog render at half that again per axis (a quarter of the pixels)
+const CLOUD_SCALE = 0.5;
 
 function compile(type, src) {
   const s = gl.createShader(type);
@@ -673,39 +482,50 @@ function compile(type, src) {
   return s;
 }
 
-const prog = gl.createProgram();
-gl.attachShader(prog, compile(gl.VERTEX_SHADER,   document.getElementById('vert').text));
-gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, document.getElementById('frag').text));
-gl.linkProgram(prog);
-if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(prog));
-gl.useProgram(prog);
+function program(fragId, uniforms) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER,   document.getElementById('vert').text));
+  gl.attachShader(p, compile(gl.FRAGMENT_SHADER, document.getElementById(fragId).text));
+  gl.bindAttribLocation(p, 0, 'a_pos');
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(p));
+  const u = {};
+  for (const n of uniforms) u[n] = gl.getUniformLocation(p, n);
+  return { p, u };
+}
+
+const skyProg = program('frag', ['u_res', 'u_time', 'u_skyTop', 'u_skyMid', 'u_skyHor', 'u_haze',
+  'u_sunPos', 'u_sunCol', 'u_moon', 'u_light', 'u_clouds', 'u_tone', 'u_wx', 'u_rainShear',
+  'u_rainPhase', 'u_snowOff', 'u_sway']);
+const cloudProg = program('cloudfrag', ['u_res', 'u_cloudOff', 'u_fogOff', 'u_layer1', 'u_layer2',
+  'u_shape', 'u_fog']);
 
 const buf = gl.createBuffer();
 gl.bindBuffer(gl.ARRAY_BUFFER, buf);
 gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,-1, 1,1, -1,1]), gl.STATIC_DRAW);
-const aPos = gl.getAttribLocation(prog, 'a_pos');
-gl.enableVertexAttribArray(aPos);
-gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-const uRes       = gl.getUniformLocation(prog, 'u_res');
-const uTime      = gl.getUniformLocation(prog, 'u_time');
-const uTod       = gl.getUniformLocation(prog, 'u_tod');
-const uSunrise   = gl.getUniformLocation(prog, 'u_sunrise');
-const uSunset    = gl.getUniformLocation(prog, 'u_sunset');
-const uMoonphase = gl.getUniformLocation(prog, 'u_moonphase');
-const uScene     = gl.getUniformLocation(prog, 'u_scene');
-const uClouds    = gl.getUniformLocation(prog, 'u_clouds');
-const uWind      = gl.getUniformLocation(prog, 'u_wind');
-const uRain      = gl.getUniformLocation(prog, 'u_rain');
-const uSnow      = gl.getUniformLocation(prog, 'u_snow');
-const uStorm     = gl.getUniformLocation(prog, 'u_storm');
-const uFog       = gl.getUniformLocation(prog, 'u_fog');
+const cloudTex = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, cloudTex);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+const cloudFbo = gl.createFramebuffer();
 
-let W, H;
+let W, H, CW, CH, cloudsBlank = false;
 function resize() {
   W = canvas.width  = Math.round(window.innerWidth  * RENDER_SCALE);
   H = canvas.height = Math.round(window.innerHeight * RENDER_SCALE);
-  gl.viewport(0, 0, W, H);
+  CW = Math.max(1, Math.round(W * CLOUD_SCALE));
+  CH = Math.max(1, Math.round(H * CLOUD_SCALE));
+  gl.bindTexture(gl.TEXTURE_2D, cloudTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, CW, CH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, cloudFbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, cloudTex, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  cloudsBlank = false;
 }
 resize();
 window.addEventListener('resize', resize);
@@ -718,14 +538,217 @@ let state = {
   sunset: 19.75/24,
   moonPhase: 0,
   weatherId: 800,
+  windSpeed: null,
   cloudCover: null,   // direct 0..1 value from PW sensor when available
-  firstFetch: true,
-  weather: {
-    clouds: 0, wind: 5, rain: 0, snow: 0, storm: 0, fog: 0,
-    targets: { clouds: 0, wind: 5, rain: 0, snow: 0, storm: 0, fog: 0 }
-  }
 };
 const start = performance.now();
+
+// Everything a weather/scene change affects is a target that the rendered
+// value eases toward, so clouds build up and the sky cross-fades instead of
+// popping. ~95% of the way there after 3 × TRANSITION_TAU seconds.
+const TRANSITION_TAU = 5;
+
+// Per scene: [layer1 coverage, layer2 coverage, layer1 scale, layer2 scale, warp]
+const CLOUD_LAYERS = {
+  2: [.44, .28, 2.6, 4.0, 1],  // dawn
+  3: [.44, .28, 2.6, 4.0, 1],  // dusk
+  5: [.38, .22, 1.4, 2.2, 1],  // overcast
+  6: [.34, .18, 1.5, 2.2, 1],  // rain
+  7: [.44, .28, 1.3, 1.9, 1],  // storm
+  8: [.28, .12, 1.7, 2.6, 1],  // snow
+  9: [.36, .22, 2.0, 3.1, 0],  // fog
+};
+// Weather sky gradient [top, mid, horizon] for scenes that don't use the time-of-day sky
+const WX_SKY = {
+  4: [[.14,.20,.32], [.22,.30,.46], [.38,.48,.62]],
+  5: [[.12,.14,.18], [.18,.20,.26], [.30,.34,.42]],
+  6: [[.10,.12,.16], [.18,.22,.28], [.28,.32,.40]],
+  7: [[.02,.03,.05], [.04,.06,.10], [.08,.12,.18]],
+  8: [[.68,.70,.74], [.66,.72,.80], [.54,.62,.72]],
+  9: [[.44,.48,.52], [.56,.60,.63], [.68,.70,.72]],
+};
+const WX_HAZE = { 6: [.20,.23,.28], 7: [.09,.10,.13], 8: [.48,.54,.62], 9: [.54,.57,.60] };
+const SUN_DIM = { 4: .38, 5: 0, 6: .12, 7: 0, 8: .38 };
+
+const target = {
+  amt: 0, cov1: 0, cov2: 0, sc1: 2.6, sc2: 4.0, warp: 0, w2: .70,
+  hi: .68, erosion: .35, dScale: 1.7, wisp: 0,
+  dark: 0, warm: 0,
+  skyMix: 0, skyTop: [...WX_SKY[4][0]], skyMid: [...WX_SKY[4][1]], skyHor: [...WX_SKY[4][2]],
+  hazeMix: 0, haze: [...WX_HAZE[6]],
+  sunDim: 1, moonDim: 1, starDim: 1,
+  wind: 5, rain: 0, snow: 0, storm: 0, fog: 0,
+};
+
+function computeTargets() {
+  const id = state.weatherId, scene = state.scene, T = target;
+
+  let clouds = 0, rain = 0, snow = 0, storm = 0, fog = 0;
+  if      (id >= 200 && id < 300) { storm=1; rain=1; clouds=1; }
+  else if (id >= 300 && id < 600) {
+    const pouring = id === 502 || id === 504;
+    rain = pouring ? 1.0 : 0.45;
+    clouds = pouring ? 0.9 : 0.65;
+  }
+  else if (id >= 600 && id < 700) { snow=1; clouds=0.7; }
+  else if (id >= 700 && id < 800) { fog=1; }
+  else if (id === 800)             { clouds=0; }
+  else if (id === 801)             { clouds=0.18; }
+  else if (id === 802)             { clouds=0.32; }
+  else                             { clouds=1; }
+  // If PirateWeather gave us a direct cloud cover reading, use it
+  // for non-precipitation scenes where the derived value is just an estimate.
+  if (state.cloudCover !== null && id >= 800) clouds = state.cloudCover;
+
+  T.wind = state.windSpeed ?? 5;
+  T.rain = rain; T.snow = snow; T.storm = storm; T.fog = fog;
+
+  if (scene === 4) {
+    // Cloudy: wispy cirrus-like shapes over blue sky
+    Object.assign(T, { amt: 1, cov1: .15 + clouds*.38, cov2: .10 + clouds*.28, sc1: 2.0, sc2: 2.9,
+      warp: 1, w2: .62, hi: .65, erosion: .30, dScale: 2.2, wisp: .4 });
+  } else {
+    let L = CLOUD_LAYERS[scene], amt = 1;
+    if (!L) { // clear day / night: sparse clouds that fade out entirely at 0 cover
+      L = [.1 + clouds*.2, .05 + clouds*.15, 2.6, 4.0, 0];
+      amt = Math.min(1, clouds / .1);
+    }
+    Object.assign(T, { amt, cov1: L[0], cov2: L[1], sc1: L[2], sc2: L[3], warp: L[4],
+      w2: .70, hi: .68, erosion: .35, dScale: 1.7, wisp: 0 });
+  }
+
+  T.dark = (scene >= 5 && scene <= 7) ? 1 : 0;
+  T.warm = (scene === 2 || scene === 3) ? 1 : 0;
+
+  // Colours are left where they are when their blend is heading to 0, so a
+  // fade-out doesn't also shift hue.
+  const sky = WX_SKY[scene];
+  T.skyMix = sky ? 1 : 0;
+  if (sky) { T.skyTop = sky[0]; T.skyMid = sky[1]; T.skyHor = sky[2]; }
+  const haze = WX_HAZE[scene];
+  T.hazeMix = haze ? 1 : 0;
+  if (haze) T.haze = haze;
+
+  T.sunDim  = SUN_DIM[scene] ?? 1;
+  T.moonDim = (scene >= 5 && scene <= 7) ? 0 : 1;
+  T.starDim = scene >= 5 ? 0 : (scene === 4 ? .05 : 1);
+}
+
+function clone(o) {
+  const c = {};
+  for (const k in o) c[k] = Array.isArray(o[k]) ? [...o[k]] : o[k];
+  return c;
+}
+
+function approach(cur, tgt, k) {
+  for (const key in tgt) {
+    const t = tgt[key];
+    if (Array.isArray(t)) for (let i = 0; i < t.length; i++) cur[key][i] += (t[i] - cur[key][i]) * k;
+    else cur[key] += (t - cur[key]) * k;
+  }
+}
+
+// Drift offsets are integrated from the *current* wind each frame, so a wind
+// change only changes speed from now on. (Computing position as time × wind
+// rescales the whole distance travelled since page load whenever wind moves,
+// which sent clouds racing across the sky during every transition.)
+// All are wrapped to the period the shaders repeat at.
+const drift = {
+  cloud: [0, 3.1, 20, 24.1],   // layer1 base/detail, layer2 base/detail
+  fog: [0, 0, 0],
+  rain: [0, 0],
+  snow: [0, 0, 0, 0],          // near x/y, far x/y
+  sway: 0,
+};
+const wrap = (v, p) => ((v % p) + p) % p;
+
+function advanceDrift(dt, wind) {
+  const base = (0.006 + wind * 0.0015) * dt, detail = (0.0035 + wind * 0.001) * dt;
+  const c = drift.cloud;
+  c[0] = wrap(c[0] + base, 256);        c[1] = wrap(c[1] + detail, 256);
+  c[2] = wrap(c[2] + base * 1.15, 256); c[3] = wrap(c[3] + detail * 1.15, 256);
+
+  const f = drift.fog;
+  f[0] = wrap(f[0] + .010 * dt, 256); f[1] = wrap(f[1] - .007 * dt, 256); f[2] = wrap(f[2] + .003 * dt, 256);
+
+  const rainPx = (8.0 + wind * 0.3) * 60 * dt;
+  drift.rain[0] = wrap(drift.rain[0] + rainPx, 200);
+  drift.rain[1] = wrap(drift.rain[1] + rainPx * .9, 200);
+
+  const s = drift.snow;
+  s[0] = wrap(s[0] + wind * (36 / 15) * dt, 64 * 36); s[1] = wrap(s[1] + 15 * dt, 64 * 36);
+  s[2] = wrap(s[2] + wind * (60 / 15) * dt, 64 * 60); s[3] = wrap(s[3] + 35 * dt, 64 * 60);
+
+  drift.sway = wrap(drift.sway + .45 * dt, Math.PI * 2);
+}
+
+// ── TIME-OF-DAY LIGHTING (per frame, uniform across the screen) ──
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const mix = (a, b, t) => a + (b - a) * t;
+const mix3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
+
+// Clear-sky gradients [top, mid, horizon]
+const DAY_SKY    = [[.10,.32,.70], [.22,.52,.86], [.55,.76,.94]];
+const GOLDEN_SKY = [[.20,.20,.42], [.44,.26,.38], [.78,.40,.10]];
+const NIGHT_SKY  = [[.004,.007,.020], [.008,.015,.038], [.015,.028,.060]];
+
+// Shared arc: t 0 = east horizon, .5 = peak, 1 = west horizon
+function celestialPos(t) {
+  const a = Math.max(-1, Math.min(1, t * 2 - 1));
+  return [0.5 + a * 0.40, 0.06 + (1 - a * a) * 0.76];
+}
+
+// Moon phase shifts its rise time: new moon rises with the sun, full moon at sunset
+function moonPos(tod, sr, dayLen, phase) {
+  const rise = wrap(sr + phase * dayLen * 2, 1);
+  const set  = wrap(rise + dayLen, 1);
+  const elapsed = set > rise ? (tod - rise) / dayLen
+                             : (tod < rise ? tod + 1 - rise : tod - rise) / dayLen;
+  return elapsed < 0 || elapsed > 1 ? null : celestialPos(elapsed);
+}
+
+function lighting() {
+  const tod = state.tod, sr = state.sunrise, ss = state.sunset;
+  const dayLen = ss - sr, noon = sr + dayLen / 2;
+  const fromNoon = Math.abs(tod - noon);
+  const ghW = 0.031, nightFade = 0.063;
+
+  const golden = Math.max(1 - smoothstepJS(0, ghW, Math.abs(tod - sr)), 1 - smoothstepJS(0, ghW, Math.abs(tod - ss)));
+  const dayF = clamp01(smoothstepJS(sr - nightFade, sr + nightFade * .5, tod) *
+                       smoothstepJS(ss + nightFade, ss - nightFade * .5, tod));
+  const nightF = 1 - dayF;
+  const grad = [0, 1, 2].map(i => {
+    let c = mix3(DAY_SKY[i], GOLDEN_SKY[i], golden * dayF);
+    c = mix3(c, GOLDEN_SKY[i], golden * nightF * .4);
+    c = mix3(c, NIGHT_SKY[i], nightF);
+    return mix3(c, [cur.skyTop, cur.skyMid, cur.skyHor][i], cur.skyMix);
+  });
+
+  const gh = golden * dayF + golden * nightF * .4;
+  let haze = mix3([.015,.028,.060], mix3([.60,.32,.08], [.56,.76,.94], dayF), gh + dayF * (1 - gh));
+  haze = mix3(haze, cur.haze, cur.hazeMix);
+
+  const distNoon = clamp01(fromNoon / (dayLen * .5));
+  const skyBright = dayF * (1 - distNoon * distNoon * .35);
+  const sunCol = mix3([1, .93, .72], [1, .50, .07], distNoon ** 3);
+  const sun = celestialPos(clamp01((tod - sr) / dayLen));
+  const sunRad = mix(.022, .046, clamp01(fromNoon / (dayLen * .45)));
+  const sunVis = tod > sr && tod < ss ? cur.sunDim : 0;
+
+  const isDaytime = smoothstepJS(sr + ghW * .5, sr + ghW * 1.5, tod) * smoothstepJS(ss + ghW * .5, ss - ghW * .5, tod);
+  const moon = moonPos(tod, sr, dayLen, state.moonPhase);
+  const moonVis = moon ? clamp01(1 - isDaytime * .98) * cur.moonDim : 0;
+  const starVis = clamp01(1 - isDaytime) * cur.starDim;
+
+  return { grad, haze, skyBright, sunCol, sun, sunRad, sunVis, moon: moon || [.5, -.25], moonVis, starVis };
+}
+
+function updateClock() {
+  const now = new Date();
+  state.tod = (now.getHours()*3600 + now.getMinutes()*60 + now.getSeconds()) / 86400;
+  state.scene = sceneFromAPI(state.weatherId, state.tod, state.sunrise, state.sunset);
+  computeTargets();
+}
 
 const setUI = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
 
@@ -739,7 +762,9 @@ const DEBUG_UI = !!document.getElementById('debug');
 // Cap at 24 fps — saves ~20% GPU vs 30 fps; weather motion is imperceptible above ~20 fps.
 const TARGET_INTERVAL = 1000 / 24;
 let lastFrameTs = 0;
+let prevDrawTs = 0;
 let lastTodSecond = -1;
+let cur;
 
 function render(timestamp) {
   requestAnimationFrame(render);
@@ -747,53 +772,65 @@ function render(timestamp) {
   // Skip frames to hold ~24 fps
   if (timestamp - lastFrameTs < TARGET_INTERVAL) return;
   lastFrameTs = timestamp - ((timestamp - lastFrameTs) % TARGET_INTERVAL);
+  // Capped so a stalled or hidden tab resumes where it left off
+  const dt = prevDrawTs ? Math.min((timestamp - prevDrawTs) / 1000, 0.5) : 0;
+  prevDrawTs = timestamp;
 
   // tod only needs per-second precision; skip the Date() call on every frame
   const nowSec = Math.floor(timestamp / 1000);
   if (nowSec !== lastTodSecond) {
-    const now = new Date();
-    state.tod = (now.getHours()*3600 + now.getMinutes()*60 + now.getSeconds()) / 86400;
     lastTodSecond = nowSec;
-    // Scene and target uniforms only change with time-of-day or weather —
-    // recalculate here instead of every frame to keep JS overhead minimal.
-    state.scene = sceneFromAPI(state.weatherId, state.tod, state.sunrise, state.sunset);
-    updateWeatherTargets(state.weatherId);
+    updateClock();
   }
 
-  const lerpRate = 0.03;
-  const w = state.weather;
-  if (state.firstFetch) {
-    w.clouds = w.targets.clouds;
-    w.wind   = w.targets.wind;
-    w.rain   = w.targets.rain;
-    w.snow   = w.targets.snow;
-    w.storm  = w.targets.storm;
-    w.fog    = w.targets.fog;
-    state.firstFetch = false;
-  } else {
-    w.clouds += (w.targets.clouds - w.clouds) * lerpRate;
-  w.wind   += (w.targets.wind   - w.wind)   * lerpRate;
-    w.rain   += (w.targets.rain   - w.rain)   * lerpRate;
-    w.snow   += (w.targets.snow   - w.snow)   * lerpRate;
-    w.storm  += (w.targets.storm  - w.storm)  * lerpRate;
-    w.fog    += (w.targets.fog    - w.fog)    * lerpRate;
+  approach(cur, target, 1 - Math.exp(-dt / TRANSITION_TAU));
+  advanceDrift(dt, cur.wind);
+
+  // ── Cloud + fog pass (low res) ──
+  gl.bindFramebuffer(gl.FRAMEBUFFER, cloudFbo);
+  gl.viewport(0, 0, CW, CH);
+  if (cur.amt > .001 || cur.fog > .001) {
+    const u = cloudProg.u, c = drift.cloud, f = drift.fog;
+    gl.useProgram(cloudProg.p);
+    gl.uniform2f(u.u_res, CW, CH);
+    gl.uniform4f(u.u_cloudOff, c[0], c[1], c[2], c[3]);
+    gl.uniform3f(u.u_fogOff, f[0], f[1], f[2]);
+    gl.uniform4f(u.u_layer1, cur.cov1, cur.sc1, cur.warp, cur.amt);
+    gl.uniform3f(u.u_layer2, cur.cov2, cur.sc2, cur.w2);
+    gl.uniform4f(u.u_shape, cur.hi, cur.erosion, cur.dScale, cur.wisp);
+    gl.uniform1f(u.u_fog, cur.fog);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    cloudsBlank = false;
+  } else if (!cloudsBlank) {
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    cloudsBlank = true;
   }
 
-  const t = (performance.now() - start) * .001;
-  gl.uniform2f(uRes,       W, H);
-  gl.uniform1f(uTime,      t);
-  gl.uniform1f(uTod,       state.tod);
-  gl.uniform1f(uSunrise,   state.sunrise);
-  gl.uniform1f(uSunset,    state.sunset);
-  gl.uniform1f(uMoonphase, state.moonPhase);
-  gl.uniform1i(uScene,     state.scene);
-  gl.uniform1f(uClouds,    w.clouds);
-  gl.uniform1f(uWind,      w.wind);
-  gl.uniform1f(uRain,      w.rain);
-  gl.uniform1f(uSnow,      w.snow);
-  gl.uniform1f(uStorm,     w.storm);
-  gl.uniform1f(uFog,       w.fog);
-
+  // ── Sky pass (full render res) ──
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, W, H);
+  const u = skyProg.u, L = lighting();
+  const lean = (2.0 + cur.wind * 0.4) * Math.PI / 180;
+  gl.useProgram(skyProg.p);
+  gl.bindTexture(gl.TEXTURE_2D, cloudTex);
+  gl.uniform1i(u.u_clouds, 0);
+  gl.uniform2f(u.u_res,       W, H);
+  gl.uniform1f(u.u_time,      (performance.now() - start) * .001);
+  gl.uniform3fv(u.u_skyTop,   L.grad[0]);
+  gl.uniform3fv(u.u_skyMid,   L.grad[1]);
+  gl.uniform3fv(u.u_skyHor,   L.grad[2]);
+  gl.uniform3fv(u.u_haze,     L.haze);
+  gl.uniform4f(u.u_sunPos,    L.sun[0], L.sun[1], L.sunRad, L.sunVis);
+  gl.uniform3fv(u.u_sunCol,   L.sunCol);
+  gl.uniform4f(u.u_moon,      L.moon[0], L.moon[1], state.moonPhase, L.moonVis);
+  gl.uniform2f(u.u_light,     L.skyBright, L.starVis);
+  gl.uniform2f(u.u_tone,      cur.dark, cur.warm);
+  gl.uniform4f(u.u_wx,        cur.rain, cur.snow, cur.storm, cur.fog);
+  gl.uniform2f(u.u_rainShear, Math.tan(lean), Math.tan(lean + 2 * Math.PI / 180));
+  gl.uniform2f(u.u_rainPhase, drift.rain[0], drift.rain[1]);
+  gl.uniform4f(u.u_snowOff,  ...drift.snow);
+  gl.uniform1f(u.u_sway,     drift.sway);
   gl.drawArrays(gl.TRIANGLES, 0, 6);
 
   if (DEBUG_UI) {
@@ -803,7 +840,6 @@ function render(timestamp) {
     setUI('d-scene', SCENE_NAMES[state.scene]);
   }
 }
-requestAnimationFrame(render);
 
 // ── HELPERS ──────────────────────────────────────────────────────
 function fmtTime(mins) {
@@ -852,30 +888,6 @@ function windDir(deg) {
   return dirs[Math.round(deg/45) % 8];
 }
 
-function updateWeatherTargets(id) {
-  const t = state.weather.targets;
-  t.clouds=0; t.rain=0; t.snow=0; t.storm=0; t.fog=0;
-  t.wind = state.windSpeed ?? 5;
-
-  if      (id >= 200 && id < 300) { t.storm=1; t.rain=1; t.clouds=1; }
-  else if (id >= 300 && id < 600) { 
-    t.rain = (id === 502 || id === 504) ? 1.0 : 0.45; // 502 is Pouring
-    t.clouds = (id === 502 || id === 504) ? 0.9 : 0.65;
-  }
-  else if (id >= 600 && id < 700) { t.snow=1; t.clouds=0.7; }
-  else if (id >= 700 && id < 800) { t.fog=1; }
-  else if (id === 800)             { t.clouds=0; }
-  else if (id === 801)             { t.clouds=0.18; }
-  else if (id === 802)             { t.clouds=0.32; }
-  else                             { t.clouds=1; }
-
-  // If PirateWeather gave us a direct cloud cover reading, use it
-  // for non-precipitation scenes where the derived value is just an estimate.
-  if (state.cloudCover !== null && id >= 800) {
-    t.clouds = state.cloudCover;
-  }
-}
-
 function sceneFromAPI(id, tod, sr, ss) {
   const ghW = 0.031;
   if (tod > sr - ghW*1.5 && tod < sr + ghW)   return 2; // dawn
@@ -896,6 +908,13 @@ function sceneFromAPI(id, tod, sr, ss) {
   if (id<=803)         return 4; // Move 'cloudy/windy' into the blue-sky scene
   return 5;
 }
+
+// Start from the current clear-sky scene with no clouds; the first weather
+// read then eases everything in.
+updateClock();
+cur = clone(target);
+cur.amt = 0;
+requestAnimationFrame(render);
 
 // ── PIRATE WEATHER CONDITION → INTERNAL ID MAP ────────────────────
 // Maps Home Assistant standard weather condition strings (which
@@ -1032,6 +1051,7 @@ async function fetchWeather() {
     state.cloudCover = null;
     state.moonPhase  = computeMoonPhase();
   }
+  updateClock();
 }
 
 // Reading local hass state is free, so refresh every minute; the first

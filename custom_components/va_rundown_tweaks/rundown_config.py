@@ -21,11 +21,13 @@ from .const import (
     CONF_BG_IMAGES,
     CONF_BG_INTERVAL,
     CONF_BG_SHUFFLE,
-    CONF_BROADCAST_ENTITY,
     CONF_BROADCAST_SECONDS,
     CONF_CORS_PROXY_FALLBACK,
     CONF_DOOR_ENTITY,
     CONF_DOOR_OPERATOR_ENTITY,
+    CONF_BACK_DOOR_ENTITY,
+    CONF_BACK_DOOR_OPERATOR_ENTITY,
+    CONF_DOORBELL_ENTITY,
     CONF_ESV_KEY,
     CONF_GRAPH_TOKEN,
     CONF_GRAPH_URL,
@@ -64,6 +66,7 @@ from .const import (
     CONF_TODO_OVERDUE_DAYS,
     CONF_TODO_SHOW_UNDATED,
     CONF_TODO_SOURCE,
+    CONF_THEME,
     CONF_UNITS,
     CONF_USE_24H,
     CONF_WEATHER_ENTITY,
@@ -71,7 +74,6 @@ from .const import (
     CONF_WEATHER_SOURCE,
     CONF_WMATA_KEY,
     CONF_WMATA_STATIONS,
-    CONF_WX_BROADCAST_STYLE,
     CONF_WX_CITY_NAME,
     CONF_WX_ROTATION,
     CONF_WX_SLIDE_ORDER,
@@ -86,6 +88,7 @@ from .const import (
     MOBILE_MODULES,
     PHOTO_URL,
     TEXT_SCALES,
+    THEMES,
     WIDGETS,
     WX_SLIDES,
 )
@@ -106,6 +109,9 @@ PAGE_ONLY_KEYS = frozenset(
 )
 
 
+LEGACY_BROADCAST_STYLE = "wx_broadcast_style"
+
+
 def merged_options(options: Mapping[str, Any]) -> dict[str, Any]:
     """Return defaults overlaid with the stored options."""
     out = copy.deepcopy(DEFAULTS)
@@ -116,6 +122,9 @@ def merged_options(options: Mapping[str, Any]) -> dict[str, Any]:
     if not options.get(CONF_MOBILE_ORDER) and options.get(CONF_MOBILE_MODULES):
         out[CONF_MOBILE_ORDER] = list(options[CONF_MOBILE_MODULES])
     out[CONF_MOBILE_ORDER] = mobile_order(out[CONF_MOBILE_ORDER])
+    # The broadcast weather style option became the IntelliStar theme.
+    if out.pop(LEGACY_BROADCAST_STYLE, False) and not options.get(CONF_THEME):
+        out[CONF_THEME] = "intellistar"
     return out
 
 
@@ -294,7 +303,7 @@ def build_page_config(
         "lon": float(lon if lon is not None else (default_lon or 0.0)),
         "wxRotationEnabled": bool(o[CONF_WX_ROTATION]),
         "wxSlides": wx_slides(o),
-        "wxIntelliStar": bool(o[CONF_WX_BROADCAST_STYLE]),
+        "theme": o[CONF_THEME],
         "wxCityName": o[CONF_WX_CITY_NAME],
         # Ticker
         "tickerPrimarySource": o[CONF_TICKER_SOURCE],
@@ -330,7 +339,9 @@ def build_page_config(
         # HA alerts / readouts
         "haFrontDoorEntity": o[CONF_DOOR_ENTITY],
         "haFrontDoorOperatorEntity": o[CONF_DOOR_OPERATOR_ENTITY],
-        "haBroadcastEntity": o[CONF_BROADCAST_ENTITY],
+        "haBackDoorEntity": o[CONF_BACK_DOOR_ENTITY],
+        "haBackDoorOperatorEntity": o[CONF_BACK_DOOR_OPERATOR_ENTITY],
+        "haDoorbellEntity": o[CONF_DOORBELL_ENTITY],
         "broadcastSeconds": int(o[CONF_BROADCAST_SECONDS]),
         "haThermostatEntity": o[CONF_THERMOSTAT_ENTITY],
         # Layout
@@ -430,7 +441,7 @@ def legacy_from_options(
         "bgInterval": int(o[CONF_BG_INTERVAL]),
         "wxRotationEnabled": bool(o[CONF_WX_ROTATION]),
         "wxSlides": wx_slides(o),
-        "wxIntelliStar": bool(o[CONF_WX_BROADCAST_STYLE]),
+        "theme": o[CONF_THEME],
         "wxCityName": o[CONF_WX_CITY_NAME],
         "weatherKey": o[CONF_WEATHER_KEY],
         "lat": float(o[CONF_LATITUDE]) if o.get(CONF_LATITUDE) is not None else None,
@@ -456,7 +467,9 @@ def legacy_from_options(
         "todoShowUndated": bool(o[CONF_TODO_SHOW_UNDATED]),
         "haFrontDoorEntity": o[CONF_DOOR_ENTITY],
         "haFrontDoorOperatorEntity": o[CONF_DOOR_OPERATOR_ENTITY],
-        "haBroadcastEntity": o[CONF_BROADCAST_ENTITY],
+        "haBackDoorEntity": o[CONF_BACK_DOOR_ENTITY],
+        "haBackDoorOperatorEntity": o[CONF_BACK_DOOR_OPERATOR_ENTITY],
+        "haDoorbellEntity": o[CONF_DOORBELL_ENTITY],
         "haThermostatEntity": o[CONF_THERMOSTAT_ENTITY],
         "textScale": float(o[CONF_TEXT_SCALE]),
         "textShadowEnabled": bool(o[CONF_TEXT_SHADOW]),
@@ -521,7 +534,10 @@ def options_from_legacy(data: Mapping[str, Any], legacy_base: str = "www/rundown
     put(CONF_WX_ROTATION, "wxRotationEnabled", bool)
     if isinstance(data.get("wxSlides"), list):
         out.update(options_from_page_layout({"wx_slides": data["wxSlides"]}))
-    put(CONF_WX_BROADCAST_STYLE, "wxIntelliStar", bool)
+    if data.get("theme") in THEMES:
+        out[CONF_THEME] = data["theme"]
+    elif data.get("wxIntelliStar"):
+        out[CONF_THEME] = "intellistar"  # the old broadcast weather style
     put(CONF_WX_CITY_NAME, "wxCityName", str)
 
     if data.get("tickerPrimarySource") in ("wtop", "san"):
@@ -554,7 +570,9 @@ def options_from_legacy(data: Mapping[str, Any], legacy_base: str = "www/rundown
 
     put(CONF_DOOR_ENTITY, "haFrontDoorEntity", str)
     put(CONF_DOOR_OPERATOR_ENTITY, "haFrontDoorOperatorEntity", str)
-    put(CONF_BROADCAST_ENTITY, "haBroadcastEntity", str)
+    put(CONF_BACK_DOOR_ENTITY, "haBackDoorEntity", str)
+    put(CONF_BACK_DOOR_OPERATOR_ENTITY, "haBackDoorOperatorEntity", str)
+    put(CONF_DOORBELL_ENTITY, "haDoorbellEntity", str)
     put(CONF_THERMOSTAT_ENTITY, "haThermostatEntity", str)
 
     put(CONF_TEXT_SCALE, "textScale", nearest_text_scale)

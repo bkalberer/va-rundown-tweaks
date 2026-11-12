@@ -77,6 +77,7 @@
           "alerts": "Home Assistant alerts",
           "content": "Content",
           "view_assist": "View Assist & sidebar panel",
+          "displays": "TV & kiosk displays",
           "import_export": "Import / export",
           "save": "Save"
         }
@@ -84,6 +85,7 @@
       "display": {
         "title": "Display",
         "data": {
+          "theme": "Theme",
           "text_scale": "Text size",
           "text_shadow": "Text shadow",
           "use_24h": "24-hour clock",
@@ -92,6 +94,7 @@
           "load_fonts": "Load IBM Plex fonts from Google Fonts"
         },
         "data_description": {
+          "theme": "Royal Caribbean styles Rundown like a cruise ship's info channel: sky-blue frame, stat cards with a wind compass, and a sunset band over the ticker. IntelliStar styles it like a local-forecast broadcast, with the weather shown as a cycling Now / Today / Tonight / Beyond forecast.",
           "text_shadow": "Dark halo behind text so it stays readable over bright photos.",
           "mobile_breakpoint": "Screens this short or shorter (e.g. 960×480 View Assist tablets) get the rotating small screen layout. Choose its sections under Content.",
           "load_fonts": "Also adds the font stylesheet as a dashboard resource for the View Assist clock view."
@@ -120,14 +123,13 @@
           "longitude": "Longitude",
           "wx_rotation_enabled": "Rotate extended forecast",
           "wx_slides_enabled": "Forecast slides",
-          "wx_broadcast_style": "Broadcast-style weather (small screen)",
-          "wx_city_name": "Broadcast city name"
+          "wx_city_name": "City name (IntelliStar theme)"
         },
         "data_description": {
           "latitude": "Pirate Weather only. Leave empty to use your Home Assistant location.",
           "longitude": "Pirate Weather only. Leave empty to use your Home Assistant location.",
           "wx_slides_enabled": "Slide order can be dragged in the page's layout editor (weather ⚙).",
-          "wx_city_name": "Shown in the broadcast-style header. Leave empty to hide."
+          "wx_city_name": "Shown in the IntelliStar theme's weather header. Leave empty to hide."
         },
         "sections": {
           "slide_times": {
@@ -236,16 +238,26 @@
       "alerts": {
         "title": "Home Assistant alerts",
         "data": {
-          "door_entity": "Door sensor",
-          "door_operator_entity": "Who-opened-it entity",
-          "broadcast_entity": "Broadcast text entity",
-          "broadcast_seconds": "Show each broadcast for",
+          "door_entity": "Front door sensor",
+          "door_operator_entity": "Front door who-opened-it entity",
+          "back_door_entity": "Back door sensor",
+          "back_door_operator_entity": "Back door who-opened-it entity",
+          "doorbell_entity": "Doorbell visitor sensor",
+          "broadcast_seconds": "Show each announcement for",
           "thermostat_entity": "Thermostat"
         },
         "data_description": {
           "door_entity": "Shows a warning while this is on/open.",
-          "broadcast_entity": "A text helper an automation fills from an Assist broadcast; each new value is shown once.",
+          "back_door_entity": "Shows a warning while this is on/open, the same as the front door.",
+          "doorbell_entity": "Shows a doorbell alert for 15 seconds each time this turns from off to on.",
           "thermostat_entity": "Current temperature shown under the weather gauge and on the View Assist clock view."
+        }
+      },
+      "displays": {
+        "title": "TV & kiosk displays",
+        "description": "To put Rundown on a smart TV or Fire TV, open {page_url} on this Home Assistant address in its browser. It shows a QR code: scan it with your phone and approve the display on the [pairing page]({pair_url}). Displays run as the Rundown Display user, which can read your states but not change Home Assistant's configuration.\n\nPaired displays: {count}. Signing one out takes effect as soon as you submit.",
+        "data": {
+          "remove": "Sign out"
         }
       },
       "view_assist": {
@@ -465,7 +477,7 @@
               "duration": "Seconds on screen"
             },
             "data_description": {
-              "show": "Takes a turn only while a door or broadcast alert is active, and jumps in as soon as one starts.",
+              "show": "Takes a turn only while a door, doorbell or broadcast alert is active, and jumps in as soon as one starts.",
               "duration": "0 = stay on screen until the alert clears."
             }
           }
@@ -514,6 +526,13 @@
       "options": {
         "entity": "Home Assistant weather entity",
         "pirateweather": "Pirate Weather API"
+      }
+    },
+    "theme": {
+      "options": {
+        "rundown": "Rundown (dark glass)",
+        "royal_caribbean": "Royal Caribbean",
+        "intellistar": "IntelliStar (local forecast broadcast)"
       }
     },
     "units": {

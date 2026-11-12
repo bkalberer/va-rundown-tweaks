@@ -74,6 +74,17 @@ to navigate back out to the main menu and save before closing.
 | Content → Small screen | Hide sections with errors; for each section: show, position in the rotation, seconds on screen (Weather and HA alerts: 0 = automatic) |
 | View Assist & sidebar panel | Configure how Rundown interacts with View Assist, including sidebar panel title/icon, full-screen Rundown view (`rundowntweaks`), Rundown clock view (`rundowntweaksclock`), clock background (device background or animated sky), thermostat on clock, sidebar menu (off / clock view / all views) and side |
 
+**Import / export** is available at any time from the settings menu, not just
+during setup. *Import from a config file* merges a standalone
+`rundown-config.json` into the settings in the dialog (choose **Save**
+afterwards to apply, or close the dialog to discard). *Export to a config
+file* writes the current settings back out in that format, optionally
+including API keys — an export containing keys is refused anywhere under
+`www/`, since that folder is downloadable without signing in. Settings with no
+standalone equivalent (View Assist views, the sidebar panel, the weather
+source, small screen sections) are skipped in both directions, and no Home
+Assistant token is ever written.
+
 **Layout editing on the page:** as a Home Assistant admin, tap the RUNDOWN
 logo five times to open the layout editor. You can drag and resize panels,
 add and remove widgets, and reorder the weather slides (⚙ on the weather

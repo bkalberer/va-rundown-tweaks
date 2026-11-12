@@ -20,6 +20,7 @@ PANEL_COMPONENT: Final = "va-rundown-tweaks-panel"
 # Lovelace resources this integration manages (served from www/).
 LOVELACE_MODULES: Final = (
     "rundown-wx-icon.js",
+    "rundown-alerts-toast.js",
     "view-assist-menu-card.js",
     "va-rundown-tweaks-card.js",
 )
@@ -39,6 +40,7 @@ CONF_TEXT_SCALE = "text_scale"
 CONF_TEXT_SHADOW = "text_shadow"
 CONF_USE_24H = "use_24h"
 CONF_UNITS = "units"
+CONF_THEME = "theme"
 CONF_MOBILE_BREAKPOINT = "mobile_breakpoint"
 CONF_LOAD_FONTS = "load_fonts"
 
@@ -58,7 +60,6 @@ CONF_WX_ROTATION = "wx_rotation_enabled"
 CONF_WX_SLIDES_ENABLED = "wx_slides_enabled"
 CONF_WX_SLIDE_ORDER = "wx_slide_order"
 CONF_WX_SLIDE_TIMES = "wx_slide_times"
-CONF_WX_BROADCAST_STYLE = "wx_broadcast_style"
 CONF_WX_CITY_NAME = "wx_city_name"
 
 # News ticker
@@ -100,7 +101,9 @@ CONF_MS_LIST_NAME = "ms_list_name"
 # Home Assistant alerts / readouts
 CONF_DOOR_ENTITY = "door_entity"
 CONF_DOOR_OPERATOR_ENTITY = "door_operator_entity"
-CONF_BROADCAST_ENTITY = "broadcast_entity"
+CONF_BACK_DOOR_ENTITY = "back_door_entity"
+CONF_BACK_DOOR_OPERATOR_ENTITY = "back_door_operator_entity"
+CONF_DOORBELL_ENTITY = "doorbell_entity"
 CONF_BROADCAST_SECONDS = "broadcast_seconds"
 CONF_THERMOSTAT_ENTITY = "thermostat_entity"
 
@@ -130,6 +133,7 @@ CONF_CLOCK_THERMOSTAT = "clock_thermostat"
 # ── Choice values ─────────────────────────────────────────────────────────
 WEATHER_SOURCES = ["entity", "pirateweather"]
 UNITS = ["us", "si"]
+THEMES = ["rundown", "royal_caribbean", "intellistar"]
 TEXT_SCALES = ["1", "1.15", "1.3"]
 TICKER_SOURCES = ["wtop", "san", "custom"]
 TODO_SOURCES = ["none", "home_assistant", "microsoft"]
@@ -209,6 +213,7 @@ DEFAULTS: dict[str, Any] = {
     CONF_TEXT_SHADOW: True,
     CONF_USE_24H: False,
     CONF_UNITS: "us",
+    CONF_THEME: "rundown",
     CONF_MOBILE_BREAKPOINT: 600,
     CONF_LOAD_FONTS: True,
     CONF_BG_FOLDER: "",
@@ -222,7 +227,6 @@ DEFAULTS: dict[str, Any] = {
     CONF_WX_SLIDES_ENABLED: list(WX_SLIDES),
     CONF_WX_SLIDE_ORDER: list(WX_SLIDES),
     CONF_WX_SLIDE_TIMES: DEFAULT_WX_SLIDE_TIMES,
-    CONF_WX_BROADCAST_STYLE: False,
     CONF_WX_CITY_NAME: "",
     CONF_TICKER_SOURCE: "wtop",
     CONF_TICKER_CUSTOM_URL: "",
@@ -250,7 +254,9 @@ DEFAULTS: dict[str, Any] = {
     CONF_MS_LIST_NAME: "",
     CONF_DOOR_ENTITY: "",
     CONF_DOOR_OPERATOR_ENTITY: "",
-    CONF_BROADCAST_ENTITY: "",
+    CONF_BACK_DOOR_ENTITY: "",
+    CONF_BACK_DOOR_OPERATOR_ENTITY: "",
+    CONF_DOORBELL_ENTITY: "",
     CONF_BROADCAST_SECONDS: 15,
     CONF_THERMOSTAT_ENTITY: "",
     CONF_GRID_COLS: 16,
@@ -305,6 +311,7 @@ WS_CONFIG: Final = f"{DOMAIN}/config"
 WS_SAVE_LAYOUT: Final = f"{DOMAIN}/save_layout"
 WS_SAVE_TODO_TOKEN: Final = f"{DOMAIN}/save_todo_token"
 WS_FETCH: Final = f"{DOMAIN}/fetch"
+WS_WMATA: Final = f"{DOMAIN}/wmata"
 
 SERVICE_INSTALL_VA_ASSETS: Final = "install_view_assist_assets"
 SERVICE_REMOVE_VA_ASSETS: Final = "remove_view_assist_assets"

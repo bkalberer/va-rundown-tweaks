@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import logging
+import time
 from typing import Any
 
 import aiohttp
@@ -18,6 +21,8 @@ from .const import (
     CONF_BG_FOLDER,
     CONF_MS_REFRESH_TOKEN,
     CONF_TODO_SOURCE,
+    CONF_WMATA_KEY,
+    CONF_WMATA_STATIONS,
     DOMAIN,
     FETCH_MAX_BYTES,
     FETCH_TIMEOUT,
@@ -26,6 +31,7 @@ from .const import (
     WS_SAVE_LAYOUT,
     WS_SAVE_TODO_TOKEN,
     WS_STATUS,
+    WS_WMATA,
 )
 from .http import list_photos, resolve_photo_folder
 from .rundown_config import (
@@ -33,7 +39,10 @@ from .rundown_config import (
     fetch_url_for_source,
     options_from_page_layout,
     photo_urls,
+    split_csv,
 )
+
+_LOGGER = logging.getLogger(__name__)
 
 FETCH_SOURCES = ["ics", "custom", *BUILTIN_FEEDS]
 
@@ -46,6 +55,7 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_save_layout)
     websocket_api.async_register_command(hass, ws_save_todo_token)
     websocket_api.async_register_command(hass, ws_fetch)
+    websocket_api.async_register_command(hass, ws_wmata)
 
 
 def _loaded_entry(hass: HomeAssistant) -> ConfigEntry | None:
@@ -188,25 +198,151 @@ async def ws_fetch(
         connection.send_error(msg["id"], "not_configured", f"No URL for {msg['source']}")
         return
 
+    try:
+        if msg["source"] == "ics":
+            text = await _async_fetch_calendar(hass, url)
+        else:
+            text = await _async_get_text(async_get_clientsession(hass), url)
+    except _FetchError as err:
+        connection.send_error(msg["id"], err.code, str(err))
+        return
+    connection.send_result(msg["id"], {"status": 200, "text": text})
+
+
+class _FetchError(Exception):
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+async def _async_read_body(resp: aiohttp.ClientResponse) -> bytes:
+    """The whole response body, refusing anything over FETCH_MAX_BYTES.
+
+    resp.content.read(n) is not "read n bytes": it returns as soon as some
+    data has arrived, so a body sent in several pieces (Outlook streams its
+    calendars) came back cut short.
+    """
+    body = bytearray()
+    async for chunk in resp.content.iter_chunked(64 * 1024):
+        body += chunk
+        if len(body) > FETCH_MAX_BYTES:
+            raise _FetchError("too_large", "Response exceeded size limit")
+    return bytes(body)
+
+
+async def _async_get_text(session: aiohttp.ClientSession, url: str) -> str:
+    try:
+        async with asyncio.timeout(FETCH_TIMEOUT):
+            async with session.get(url, headers={"User-Agent": "HomeAssistant-VA-Rundown"}) as resp:
+                status = resp.status
+                charset = resp.charset or "utf-8"
+                body = await _async_read_body(resp)
+    except (TimeoutError, aiohttp.ClientError, OSError) as err:
+        raise _FetchError("fetch_failed", str(err) or type(err).__name__) from err
+    if status >= 400:
+        raise _FetchError("http_error", f"HTTP {status}")
+    return body.decode(charset, errors="replace")
+
+
+DATA_CALENDAR = f"{DOMAIN}_calendar"
+CALENDAR_REUSE_SECONDS = 60
+CALENDAR_KEEP_SECONDS = 6 * 3600
+
+
+async def _async_fetch_calendar(hass: HomeAssistant, url: str) -> str:
+    """Fetch the published calendar; on failure, serve a recent good copy.
+
+    A copy that doesn't end in END:VCALENDAR was cut off and counts as a
+    failure. Every Rundown screen polls, so a result is shared between
+    them for a minute.
+    """
+    now = time.monotonic()
+    last: dict[str, Any] | None = hass.data.get(DATA_CALENDAR)
+    if last and last["url"] != url:
+        last = None
+    if last and now - last["fetched"] < CALENDAR_REUSE_SECONDS:
+        return last["text"]
+    try:
+        text = await _async_get_text(async_get_clientsession(hass), url)
+        if not text.rstrip().endswith("END:VCALENDAR"):
+            raise _FetchError("incomplete", "Calendar feed was cut off")
+    except _FetchError as err:
+        if last and now - last["fetched"] < CALENDAR_KEEP_SECONDS:
+            _LOGGER.warning("Calendar fetch failed (%s); showing the last good copy", err)
+            return last["text"]
+        raise
+    hass.data[DATA_CALENDAR] = {"url": url, "text": text, "fetched": now}
+    return text
+
+
+WMATA_API = "https://api.wmata.com"
+# kind -> (path, seconds a response is reused). Every open Rundown screen
+# polls Metro every 30s; sharing responses keeps them inside WMATA's quota.
+WMATA_KINDS = {
+    "predictions": ("/StationPrediction.svc/json/GetPrediction/{station}", 15),
+    "stations": ("/Rail.svc/json/jStations", 24 * 3600),
+    "incidents": ("/Incidents.svc/json/Incidents", 60),
+}
+DATA_WMATA_CACHE = f"{DOMAIN}_wmata_cache"
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_WMATA,
+        vol.Required("kind"): vol.In(list(WMATA_KINDS)),
+        vol.Optional("station"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_wmata(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Fetch WMATA data server-side with the configured key.
+
+    Some TV browsers can't reach api.wmata.com themselves; going through
+    Home Assistant only needs the connection they already have. Only the
+    configured stations can be asked for, so this is not an open proxy.
+    """
+    if (entry := _loaded_entry(hass)) is None:
+        _not_loaded(connection, msg)
+        return
+    key = (entry.options.get(CONF_WMATA_KEY) or "").strip()
+    if not key:
+        connection.send_error(msg["id"], "not_configured", "No WMATA API key configured")
+        return
+    path, ttl = WMATA_KINDS[msg["kind"]]
+    if msg["kind"] == "predictions":
+        station = msg.get("station", "")
+        if station not in split_csv(entry.options.get(CONF_WMATA_STATIONS)):
+            connection.send_error(msg["id"], "not_allowed", f"{station!r} is not a configured station")
+            return
+        path = path.format(station=station)
+
+    cache: dict[str, tuple[float, Any]] = hass.data.setdefault(DATA_WMATA_CACHE, {})
+    now = time.monotonic()
+    if (hit := cache.get(path)) and hit[0] > now:
+        connection.send_result(msg["id"], hit[1])
+        return
+
     session = async_get_clientsession(hass)
     try:
         async with asyncio.timeout(FETCH_TIMEOUT):
-            async with session.get(
-                url, headers={"User-Agent": "HomeAssistant-VA-Rundown"}
-            ) as resp:
-                body = await resp.content.read(FETCH_MAX_BYTES + 1)
+            async with session.get(f"{WMATA_API}{path}", headers={"api_key": key}) as resp:
                 status = resp.status
-                charset = resp.charset or "utf-8"
+                body = await _async_read_body(resp)
+    except _FetchError as err:
+        connection.send_error(msg["id"], err.code, str(err))
+        return
     except (TimeoutError, aiohttp.ClientError) as err:
         connection.send_error(msg["id"], "fetch_failed", str(err) or type(err).__name__)
         return
-
-    if len(body) > FETCH_MAX_BYTES:
-        connection.send_error(msg["id"], "too_large", "Response exceeded size limit")
-        return
     if status >= 400:
-        connection.send_error(msg["id"], "http_error", f"HTTP {status}")
+        connection.send_error(msg["id"], "http_error", f"WMATA HTTP {status}")
         return
-    connection.send_result(
-        msg["id"], {"status": status, "text": body.decode(charset, errors="replace")}
-    )
+    try:
+        data = json.loads(body)
+    except ValueError:
+        connection.send_error(msg["id"], "bad_response", "WMATA returned invalid JSON")
+        return
+    cache[path] = (now + ttl, data)
+    connection.send_result(msg["id"], data)
