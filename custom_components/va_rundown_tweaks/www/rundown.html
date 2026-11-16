@@ -896,10 +896,12 @@ body.admin #add-widget-menu.open { display:block; animation: awm-pop .16s cubic-
 .awm-item.hidden-widget .awm-item-dot { background:var(--good); }
 
 #scripture-body { flex:1; display:flex; flex-direction:column; justify-content:center; gap:clamp(6px,.6vw,10px); min-height:0; overflow:hidden; }
-.sotd-ref  { font-family:var(--font-mono); font-size:var(--t-label); font-weight:600; letter-spacing:.1em; color:var(--text-faint); text-transform:uppercase; }
+/* The reference sits under the passage, like a quotation, on both layouts. */
+.sotd-ref  { order:2; font-family:var(--font-mono); font-size:var(--t-label); font-weight:600; letter-spacing:.1em; color:var(--text-faint); text-transform:uppercase; }
+.sotd-ref::before { content:'— '; letter-spacing:0; }
 /* Same reading size as the forecast summary (P11); a short passage sits
    in the middle of the panel instead of hugging the top. */
-.sotd-text { font-family:var(--font-sans); font-size:var(--t-reading); color:var(--text); line-height:1.6; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:8; }
+.sotd-text { font-family:var(--font-sans); font-size:var(--t-reading); color:var(--text); line-height:1.6; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:8; order:1; }
 
 #todo-body { flex:1; display:flex; flex-direction:column; min-height:0; overflow:hidden; gap:0; position: relative; }
 #todo-scroll-track { width: calc(100% - 6px); /* Make space for scrollbar */ }
@@ -1425,7 +1427,6 @@ body.theme-is #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:none
 #mob-app .mc-scripture { flex:1; display:flex; flex-direction:column; justify-content:center; gap:clamp(12px,2vh,20px); }
 #mob-app .sotd-text { order:1; flex:none; margin:0; font-family:var(--font-sans); font-size:var(--t-title); color:var(--text); line-height:1.5; -webkit-line-clamp:10; }
 #mob-app .sotd-ref { order:2; font-family:var(--font-mono); font-size:var(--t-label); font-weight:600; letter-spacing:.1em; color:var(--text-faint); text-transform:uppercase; }
-#mob-app .sotd-ref::before { content:'— '; letter-spacing:0; }
 
 /* ── Now Playing module ─────────────────────────────────────────────── */
 #mob-app .mc-nowplaying { flex:1; display:flex; align-items:center; }
