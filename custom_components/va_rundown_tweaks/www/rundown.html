@@ -1110,6 +1110,16 @@ body.admin #add-widget-menu.open { display:block; animation: awm-pop .16s cubic-
 #mob-app .wx-precip { display:inline-flex; align-items:center; gap:3px; color:var(--text-muted); }
 #mob-app .wx-precip .wx-svg { width:.85em; height:.85em; }
 #mob-app .mw-meta { font-family:var(--font-sans); font-size:var(--t-meta); color:var(--text-muted); line-height:1.5; }
+/* Wide, short screens (960x480 View Assist, a phone held sideways) have
+   little height to spare: keep the header compact there so the 5-day
+   forecast and other products below it get the room. The bigger header
+   is for a phone held upright, where height is plentiful. */
+@media (min-aspect-ratio: 1/1) {
+  #mob-app { --t-wx-hero: calc(clamp(2.1rem, 5.2vh, 3.2rem) * var(--text-scale)); }
+  #mob-app .mw-sum { font-size:var(--t-base); }
+  #mob-app .wx-hl { font-size:var(--t-sm); }
+  #mob-app .mw-meta { font-size:var(--t-xs); line-height:1.4; }
+}
 #mob-app .mw-hourly { flex-shrink:0; min-height:clamp(54px,12vh,74px); display:grid; grid-template-columns:repeat(5,1fr); gap:clamp(6px,1vw,12px); position:relative; }
 
 /* ── Broadcast forecast skin — the IntelliStar theme's weather: a
@@ -1276,7 +1286,10 @@ body.theme-is #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:none
 #mob-app .f-hi { color:var(--hi); min-width:clamp(34px,3.4vw,46px); font-weight:500; flex-shrink:0; }
 #mob-app .f-lo { color:var(--lo); min-width:clamp(34px,3.4vw,46px); flex-shrink:0; }
 #mob-app .f-pr { color:var(--text-faint); font-size:var(--t-xs); margin-left:auto; flex-shrink:0; }
-#mob-app .f5 { flex:1; min-height:0; display:flex; flex-direction:column; }
+/* Rows never squeeze below one line of text; on a screen too short for
+   all five, the last rows are cut off cleanly instead of overlapping. */
+#mob-app .f5 { flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden; }
+#mob-app .f5-row { flex-shrink:0; min-height:1.7em; }
 #mob-app .f5-row { flex:1; min-height:0; display:grid; align-items:center; column-gap:clamp(10px,1.6vw,20px);
   grid-template-columns: 4.2em 1.6em 4.4em 2.6em 1fr 2.6em;
   border-bottom:1px solid var(--divider); font-family:var(--font-mono); font-size:clamp(.95rem, .55rem + 2.3vh, 1.35rem); }
