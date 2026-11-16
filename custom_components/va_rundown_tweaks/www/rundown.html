@@ -1115,12 +1115,20 @@ body.admin #add-widget-menu.open { display:block; animation: awm-pop .16s cubic-
    forecast and other products below it get the room. The bigger header
    is for a phone held upright, where height is plentiful. */
 @media (min-aspect-ratio: 1/1) {
+  /* Current conditions and the hourly strip share one row, so the
+     products below (5-day, almanac, solar cycle...) get the height. */
+  #mob-app .mc-weather { display:grid; grid-template-columns:minmax(0, auto) minmax(0, 1.25fr); grid-template-rows:auto minmax(0, 1fr); column-gap:clamp(14px,2vw,24px); }
+  #mob-app .mw-top { grid-column:1; grid-row:1; }
+  #mob-app .mw-side { max-width:19em; }
+  #mob-app .mw-hourly { grid-column:2; grid-row:1; min-height:0; align-self:stretch; gap:clamp(4px,.6vw,8px); }
+  #mob-app .mw-hourly .h-cell { padding:clamp(3px,.8vh,8px) 2px; gap:1px; }
+  #mob-app .mw-subrotate { grid-column:1 / -1; grid-row:2; }
   #mob-app { --t-wx-hero: calc(clamp(2.1rem, 5.2vh, 3.2rem) * var(--text-scale)); }
   #mob-app .mw-sum { font-size:var(--t-base); }
   #mob-app .wx-hl { font-size:var(--t-sm); }
   #mob-app .mw-meta { font-size:var(--t-xs); line-height:1.4; }
 }
-#mob-app .mw-hourly { flex-shrink:0; min-height:clamp(54px,12vh,74px); display:grid; grid-template-columns:repeat(5,1fr); gap:clamp(6px,1vw,12px); position:relative; }
+#mob-app .mw-hourly { flex-shrink:0; min-height:clamp(48px,9vh,64px); display:grid; grid-template-columns:repeat(5,1fr); gap:clamp(6px,1vw,12px); position:relative; }
 
 /* ── Broadcast forecast skin — the IntelliStar theme's weather: a
    local-forecast-broadcast-style "Forecast" panel cycling Now / Today /
@@ -1350,7 +1358,7 @@ body.theme-is #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:none
 #mob-app .mw-sun-end { display:flex; flex-direction:column; gap:4px; }
 #mob-app .mw-sun-cap { font-family:var(--font-sans); font-size:var(--t-xs); text-transform:uppercase; color:var(--text-faint); font-weight:600; letter-spacing:.1em; }
 #mob-app .mw-sun-val { font-family:var(--font-mono); font-weight:500; font-size:clamp(1.1rem,4.2vh,1.8rem); color:var(--text); margin-top:2px; }
-#mob-app .h-cell { position:relative; z-index:1; text-align:center; padding:clamp(6px,1.2vh,12px) 2px; background:rgba(255,255,255,.035); border:1px solid var(--rule); border-radius:var(--radius-sm); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
+#mob-app .h-cell { position:relative; z-index:1; text-align:center; padding:clamp(4px,.8vh,8px) 2px; background:rgba(255,255,255,.035); border:1px solid var(--rule); border-radius:var(--radius-sm); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
 #mob-app .h-time { font-family:var(--font-mono); font-size:var(--t-xs); color:var(--text-muted); }
 #mob-app .h-ic { font-size:clamp(1rem,2.4vh,1.5rem); }
 #mob-app .h-temp { font-family:var(--font-mono); font-size:var(--t-sm); font-weight:500; color:var(--text); }
