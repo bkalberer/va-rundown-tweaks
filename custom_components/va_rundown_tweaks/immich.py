@@ -8,12 +8,12 @@ Immich API key on the server: each photo resolves to an authenticated
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 
 from homeassistant.components import media_source
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
 
 from .const import DOMAIN
 
@@ -22,28 +22,36 @@ _LOGGER = logging.getLogger(__name__)
 ROOT = "media-source://immich"
 # A new photo in the album shows up within this long.
 CACHE_SECONDS = 15 * 60
+# Browsing goes to the Immich server; don't let a dead server hang the
+# options dialog or the page config.
+TIMEOUT_SECONDS = 10
+# The Immich integration lets network errors (aiohttp.ClientError,
+# timeouts) out of media source browsing, not only HomeAssistantError, so
+# any failure there is treated as "Immich is unavailable right now".
 _CACHE_KEY = f"{DOMAIN}_immich_cache"
 
 
 async def list_albums(hass: HomeAssistant) -> list[tuple[str, str]]:
     """Return (media id, label) for every album on every Immich server."""
     try:
-        root = await media_source.async_browse_media(hass, ROOT)
-    except (HomeAssistantError, ValueError) as err:
+        async with asyncio.timeout(TIMEOUT_SECONDS):
+            root = await media_source.async_browse_media(hass, ROOT)
+    except Exception as err:  # noqa: BLE001
         _LOGGER.debug("Immich media source not available: %s", err)
         return []
     servers = root.children or []
     albums: list[tuple[str, str]] = []
     for server in servers:
         try:
-            collections = await media_source.async_browse_media(hass, server.media_content_id)
-            folder = next(
-                (c for c in collections.children or [] if c.media_content_id.endswith("|albums")), None
-            )
-            if folder is None:
-                continue
-            listing = await media_source.async_browse_media(hass, folder.media_content_id)
-        except (HomeAssistantError, ValueError) as err:
+            async with asyncio.timeout(TIMEOUT_SECONDS):
+                collections = await media_source.async_browse_media(hass, server.media_content_id)
+                folder = next(
+                    (c for c in collections.children or [] if c.media_content_id.endswith("|albums")), None
+                )
+                if folder is None:
+                    continue
+                listing = await media_source.async_browse_media(hass, folder.media_content_id)
+        except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Could not list Immich albums on %s: %s", server.title, err)
             continue
         for album in listing.children or []:
@@ -63,14 +71,15 @@ async def album_photo_urls(hass: HomeAssistant, album_id: str) -> list[str]:
     if hit and time.monotonic() - hit[0] < CACHE_SECONDS:
         return hit[1]
     try:
-        album = await media_source.async_browse_media(hass, album_id)
+        async with asyncio.timeout(TIMEOUT_SECONDS):
+            album = await media_source.async_browse_media(hass, album_id)
         urls = []
         for item in album.children or []:
             if item.media_class != "image" and not (item.media_content_type or "").startswith("image/"):
                 continue
             play = await media_source.async_resolve_media(hass, item.media_content_id, None)
             urls.append(play.url)
-    except (HomeAssistantError, ValueError) as err:
+    except Exception as err:  # noqa: BLE001
         _LOGGER.warning("Could not load the Immich album for the background: %s", err)
         return hit[1] if hit else []
     cache[album_id] = (time.monotonic(), urls)

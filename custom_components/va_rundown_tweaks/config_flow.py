@@ -432,6 +432,10 @@ class RundownOptionsFlow(OptionsFlow):
         """Photo slideshow."""
         o = self._o
         albums = await list_albums(self.hass)
+        if not albums and o[CONF_BG_IMMICH_ALBUM]:
+            # Immich unreachable right now: keep the saved album selectable
+            # so other background settings can still be saved.
+            albums = [(o[CONF_BG_IMMICH_ALBUM], "Current album (Immich isn't responding)")]
         fields: dict[Any, Any] = {
             vol.Required(CONF_BG_SOURCE, default=o[CONF_BG_SOURCE]): _select(BG_SOURCES, "bg_source"),
         }

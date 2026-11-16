@@ -95,3 +95,14 @@ async def test_background_step_saves_album(hass: HomeAssistant):
     assert result["type"] is FlowResultType.MENU
     assert entry.options["bg_source"] == "immich"
     assert entry.options["bg_immich_album"] == ALBUM
+
+
+async def test_unreachable_server_does_not_break_the_dialog(hass: HomeAssistant):
+    async def offline(hass, content_id, **_):
+        if content_id == immich.ROOT:
+            return TREE[content_id]
+        raise OSError("Cannot connect to host photos.example:443")
+
+    with patch.object(immich.media_source, "async_browse_media", offline):
+        assert await immich.list_albums(hass) == []
+        assert await immich.album_photo_urls(hass, f"{SERVER}|albums|zz") == []
