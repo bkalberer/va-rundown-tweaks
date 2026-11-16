@@ -143,7 +143,13 @@ body {
   transition: opacity 2.2s cubic-bezier(.4,0,.2,1);
   will-change: transform, opacity;
 }
-.bg-slide.active { opacity:1; animation: kb 24s ease-in-out forwards; }
+/* The pan/zoom runs on both .active and .out with the identical animation
+   value, so swapping the class doesn't remove it: the photo keeps drifting
+   while it fades out instead of snapping back to its starting framing.
+   --kb-dur (set in showSlide) spans the photo's time on screen plus the
+   fade, so it never sits still before handing over. */
+.bg-slide.active, .bg-slide.out { animation: kb var(--kb-dur, 26s) linear forwards; }
+.bg-slide.active { opacity:1; }
 .bg-slide.out    { opacity:0; }
 @keyframes kb {
   0%   { transform: scale(1.12) translate(2%,1%); }
@@ -3990,6 +3996,7 @@ async function showSlide(idx){
   }
 
   const slide=document.createElement('div'); slide.className='bg-slide'; slide.style.backgroundImage=`url('${url}')`;
+  slide.style.setProperty('--kb-dur', `${(Number(CFG.bgInterval) || 22) + 3}s`);
   stage.appendChild(slide); void slide.offsetWidth;
   if(activeSlide){ const old=activeSlide; old.classList.remove('active'); old.classList.add('out'); setTimeout(()=>old.remove(),3000); }
   slide.classList.add('active'); activeSlide=slide;
