@@ -46,6 +46,8 @@ from .const import (
     CONF_MOBILE_BREAKPOINT,
     CONF_MOBILE_DURATIONS,
     CONF_MOBILE_HIDE_ERRORS,
+    CONF_BAR_THERMOSTAT,
+    BAR_THERMOSTAT_MODES,
     CONF_MOBILE_MODULES,
     CONF_MOBILE_ORDER,
     CONF_MS_CLIENT_ID,
@@ -390,6 +392,7 @@ def build_page_config(
             },
         },
         "mobileHideErrors": bool(o[CONF_MOBILE_HIDE_ERRORS]),
+        "barThermostat": o[CONF_BAR_THERMOSTAT] if o[CONF_BAR_THERMOSTAT] in BAR_THERMOSTAT_MODES else "beside",
     }
     cfg["configHash"] = config_hash(cfg)
     return cfg

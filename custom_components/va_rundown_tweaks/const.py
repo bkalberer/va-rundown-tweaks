@@ -140,6 +140,7 @@ CONF_MOBILE_MODULES = "mobile_modules"
 CONF_MOBILE_DURATIONS = "mobile_durations"
 CONF_MOBILE_ORDER = "mobile_order"
 CONF_MOBILE_HIDE_ERRORS = "mobile_hide_errors"
+CONF_BAR_THERMOSTAT = "bar_thermostat"
 
 # View Assist / frontend integration
 CONF_REGISTER_PANEL = "register_panel"
@@ -163,6 +164,9 @@ SIDEBAR_MODES = ["off", "clock_view", "all_views"]
 SIDEBAR_POSITIONS = ["right", "left"]
 CLOCK_BACKGROUNDS = ["view_assist", "sky"]
 NOWPLAYING_SOURCES = ["lastfm", "music_assistant"]
+# Thermostat in the small-screen bottom bar: next to the outdoor temperature,
+# taking turns with it, or not shown.
+BAR_THERMOSTAT_MODES = ["beside", "alternate", "off"]
 
 WIDGETS = [
     "logo",
@@ -297,6 +301,7 @@ DEFAULTS: dict[str, Any] = {
     CONF_MOBILE_ORDER: list(MOBILE_MODULES),
     CONF_MOBILE_DURATIONS: DEFAULT_MOBILE_DURATIONS,
     CONF_MOBILE_HIDE_ERRORS: True,
+    CONF_BAR_THERMOSTAT: "beside",
     CONF_REGISTER_PANEL: True,
     CONF_PANEL_TITLE: "Rundown Tweaks",
     CONF_PANEL_ICON: "mdi:view-dashboard-variant",

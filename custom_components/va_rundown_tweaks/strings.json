@@ -403,10 +403,12 @@
         "title": "Small screen content",
         "description": "Choose which sections rotate, their order (position 1 goes first) and how long each stays up. The progress dots show only the sections currently in the rotation.",
         "data": {
-          "mobile_hide_errors": "Hide sections with errors"
+          "mobile_hide_errors": "Hide sections with errors",
+          "bar_thermostat": "Thermostat in the bottom bar"
         },
         "data_description": {
-          "mobile_hide_errors": "Skip Weather, Agenda, Metro or To Do while their data fails to load or they are not configured. They rejoin the rotation once they load again."
+          "mobile_hide_errors": "Skip Weather, Agenda, Metro or To Do while their data fails to load or they are not configured. They rejoin the rotation once they load again.",
+          "bar_thermostat": "Shows the indoor temperature from the thermostat entity, colored by whether it is heating or cooling."
         },
         "sections": {
           "slide_clock": {
@@ -527,6 +529,13 @@
     }
   },
   "selector": {
+    "bar_thermostat": {
+      "options": {
+        "beside": "Next to the outdoor temperature",
+        "alternate": "Take turns with the outdoor temperature",
+        "off": "Don't show"
+      }
+    },
     "weather_source": {
       "options": {
         "entity": "Home Assistant weather entity",

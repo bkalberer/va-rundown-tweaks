@@ -34,9 +34,13 @@
   --divider:    rgba(255,255,255,0.038);
   --text:       #e2e4e6;
   --text-rgb:   226,228,230;
-  --text-muted: #9199a6;
-  --text-faint: #7d848d;
-  --text-dim:   #9ca3af;
+  /* Two secondary greys (P25): --text-muted for supporting text, and
+     --text-faint for labels and captions, still about 4.6:1 over a panel
+     on a bright photo. --text-dim was a third grey that looked the same
+     as --text-muted; it stays as an alias so existing rules keep working. */
+  --text-muted: #a3aab4;
+  --text-faint: #8a919b;
+  --text-dim:   var(--text-muted);
   --rule-bright: rgba(255,255,255,0.55);
   --rule-mid:    rgba(255,255,255,0.18);
   --hi: #c8cdd2;
@@ -54,10 +58,17 @@
   --good-rgb:   143,207,171;
   /* Default halo strength; Settings → Text Shadow can set this to `none`. */
   --shadow-halo: 0 1px 3px rgba(0,0,0,.70), 0 0 14px rgba(0,0,0,.35);
+  /* Two radii (P26): --radius-sm for chips, cells and bars; --radius-md
+     for panels, slides and dialogs. --radius-lg is kept as an alias. */
   --radius-sm: 2px;
-  --radius-md: 3px;
-  --radius-lg: 4px;
-  --ease: 160ms ease;
+  --radius-md: 4px;
+  --radius-lg: var(--radius-md);
+  /* Two durations and one easing (P27). The photo crossfade and the
+     looping icon animations are the only things on other timings. */
+  --dur-fast: 220ms;
+  --dur-slow: 600ms;
+  --ease-out: cubic-bezier(.23,1,.32,1);
+  --ease: var(--dur-fast) var(--ease-out);
   --gcols: 16;
   --grows: 10;
   --ggap:  clamp(6px, 0.6vw, 12px);
@@ -87,11 +98,27 @@
   --t-wx-temp:  clamp(calc(1.4rem*var(--text-scale)), calc(2.4vw*var(--text-scale)), calc(3rem*var(--text-scale)));   /* current-conditions temp + its icon */
   --t-icon-sm:  clamp(calc(0.75rem*var(--text-scale)), calc(1.1vw*var(--text-scale)), calc(1.2rem*var(--text-scale))); /* small forecast pictograms */
 
+  /* Roles (P24) — what a piece of text IS, mapped onto the ladder above
+     in one place. Widgets use these, so the full-screen grid and the
+     small-screen cycle (which maps the same roles onto its own ladder,
+     see #mob-app) agree on what's a label, what's body text and what's
+     a paragraph meant to be read. Custom properties resolve where they
+     are declared, so #mob-app re-declares this block after its ladder. */
+  --t-label:   var(--t-xs);    /* panel and section headings, captions */
+  --t-meta:    var(--t-xs);    /* times, dates, secondary details */
+  --t-body:    var(--t-sm);    /* list rows: events, tasks, trains */
+  --t-reading: var(--t-base);  /* sentences: forecast summary, scripture */
+  --t-title:   var(--t-lg);    /* the one thing a card is about */
+
   /* Fixed-size UI-chrome glyphs (×, ⚙, ⠿ drag handle) — deliberately NOT
      on the --text-scale ladder. These are button icons, not reading
      content, so Settings → Text Size intentionally leaves them alone. */
   --icon-chrome-sm: 13px;
   --icon-chrome-md: 16px;
+}
+/* Wall displays: labels one step up so they read from across a room (P12). */
+@media (min-height: 900px) {
+  :root { --t-label: var(--t-sm); }
 }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { width:100%; height:100%; overflow:hidden; }
@@ -193,11 +220,11 @@ body.mode-mobile #wx-cfg-modal { display:none; }
 }
 .panel-label {
   font-family: var(--font-sans);
-  font-size: var(--t-xs);
+  font-size: var(--t-label);
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--text-faint);
+  color: var(--text-muted);
   flex:1;
 }
 .panel-label::after {
@@ -280,24 +307,26 @@ body.mode-mobile #wx-cfg-modal { display:none; }
   min-height:0; overflow:hidden;
   gap:0;
 }
+/* Rows keep their own height and stack from the top (P6); spare room
+   collects at the bottom instead of spreading two events across the
+   whole panel, which read as missing data. */
 .agenda-row {
-  flex:1; display:flex; align-items:center;
+  flex:0 0 auto; display:flex; align-items:center;
   justify-content:space-between; gap:8px;
   border-bottom:1px solid var(--divider);
-  padding: 0 0;
-  min-height:0;
+  padding: clamp(6px,.6vw,12px) 0;
 }
 .agenda-row:last-child { border-bottom:none; }
 .a-title {
   font-family:var(--font-sans); font-weight:400;
-  font-size: var(--t-sm); color:var(--text);
+  font-size: var(--t-body); color:var(--text);
   flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   line-height:1.3;
 }
 .a-title.priv { color:var(--text-muted); font-style:italic; }
 .a-when {
   font-family:var(--font-mono); font-weight:500;
-  font-size:var(--t-xs); color:var(--text-dim);
+  font-size:var(--t-meta); color:var(--text-muted);
   white-space:nowrap; text-align:right; flex-shrink:0;
   letter-spacing:.03em;
 }
@@ -305,12 +334,14 @@ body.mode-mobile #wx-cfg-modal { display:none; }
   font-family:var(--font-sans); font-weight:700;
   font-size: calc(var(--t-xs)*.85); letter-spacing:.10em; text-transform:uppercase;
   color:var(--text); background:rgba(255,255,255,.07);
-  border:1px solid rgba(255,255,255,.18); border-radius:2px;
+  border:1px solid rgba(255,255,255,.18); border-radius:var(--radius-sm);
   padding:1px 5px; margin-right:4px;
 }
 #panel-metro { grid-column:4/9; grid-row:2/9; }
 #metro-body { flex:1; display:flex; flex-direction:column; min-height:0; overflow:hidden; gap: clamp(6px,.6vw,12px); }
-.metro-station { flex:1; display:flex; flex-direction:column; min-height:0; }
+.metro-stns { display:flex; flex-direction:column; gap:clamp(6px,.6vw,12px); flex:1; overflow:hidden; min-height:0; }
+/* Stations take their own height and stack from the top (P7). */
+.metro-station { flex:0 0 auto; display:flex; flex-direction:column; min-height:0; }
 .metro-station + .metro-station { padding-top: clamp(6px,.6vw,12px); border-top:1px solid var(--rule); }
 .metro-stn-head { display:flex; align-items:center; gap:6px; flex-shrink:0; margin-bottom:clamp(4px,.4vw,8px); }
 .metro-m {
@@ -328,13 +359,17 @@ body.mode-mobile #wx-cfg-modal { display:none; }
    plain text rather than a fake schedule (see _metroError()). */
 .metro-msg { font-family:var(--font-sans); font-size:var(--t-xs); line-height:1.5;
   color:var(--danger); padding:clamp(6px,.6vw,10px); }
-.metro-table { width:100%; border-collapse:collapse; table-layout:auto; }
-.metro-table tbody { display:flex; flex-direction:column; gap:0; }
+/* display:block, not a real table: the rows are flex containers, and
+   inside an auto-width table they sized to their content instead of the
+   panel, which is what pushed the minutes column off the edge at 1280
+   and 1440 wide (P2). */
+.metro-table { display:block; width:100%; border-collapse:collapse; }
+.metro-table tbody { display:flex; flex-direction:column; gap:0; width:100%; }
 .metro-table tr {
   display:flex; align-items:center;
   border-left:2px solid transparent;
   border-bottom:1px solid var(--divider);
-  transition: height 0.4s ease, opacity 0.4s ease, padding 0.4s ease, border-width 0.4s ease;
+  transition: height var(--ease), opacity var(--ease), padding var(--ease), border-width var(--ease);
   overflow: hidden;
 }
 /* The overflow:hidden above exists only so the row-add/remove height
@@ -369,8 +404,9 @@ body.mode-mobile #wx-cfg-modal { display:none; }
    column past the row edge where tr's overflow:hidden cuts it off
    mid-glyph. With min-width:0 it ellipsizes and the minutes column keeps
    its full width. */
-.td-dest { font-family:var(--font-sans); font-size:var(--t-sm); color:var(--text); flex:1; min-width:0; }
-.td-cars { font-family:var(--font-mono); font-size:var(--t-xs); color:var(--text-muted); text-align:center; width:22px; flex-shrink:0; }
+.td-dest { font-family:var(--font-sans); font-size:var(--t-body); color:var(--text); flex:1; min-width:0; }
+/* Sized from the content, in ch, so "8" never turns into "8‥" (P2). */
+.td-cars { font-family:var(--font-mono); font-size:var(--t-meta); color:var(--text-muted); text-align:center; min-width:3ch; flex-shrink:0; overflow:visible; text-overflow:clip; }
 /* min-width, not width — this column's content is short but its font
    size is fluid (.min-num/.brd/.arr all use clamp()-based --t-* tokens,
    which also scale with the user's text-size setting), so a fixed width
@@ -382,15 +418,15 @@ body.mode-mobile #wx-cfg-modal { display:none; }
    fixed and short (a 1-2 digit number, or BRD/ARR), never actually long,
    so if it doesn't fit that's a sizing bug to fix, not content to
    truncate. */
-.td-min  { text-align:right; min-width:58px; white-space:nowrap; flex-shrink:0; overflow:visible; }
+.td-min  { text-align:right; min-width:4.5ch; white-space:nowrap; flex-shrink:0; overflow:visible; text-overflow:clip; }
 .min-num { font-family:var(--font-mono); font-size:var(--t-lg); font-weight:500; letter-spacing:-.02em; color:var(--text); }
-.min-unit{ font-family:var(--font-mono); font-size:var(--t-xs); color:var(--text-faint); margin-left:2px; }
+.min-unit{ font-family:var(--font-mono); font-size:var(--t-meta); color:var(--text-faint); margin-left:2px; }
 @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
 .brd { color:var(--text); font-weight:700; animation:blink 1.4s ease-in-out infinite; }
 .arr { color:var(--good); font-weight:700; animation:blink .9s ease-in-out infinite; }
 .inc-block { flex-shrink:0; padding:clamp(5px,.5vw,9px) clamp(6px,.6vw,12px); background:rgba(201,48,48,.06); border:1px solid rgba(201,48,48,.14); border-left:2px solid rgba(201,48,48,.4); border-radius:var(--radius-sm); margin-bottom:clamp(4px,.4vw,8px); }
 .inc-chips { display:flex; flex-wrap:wrap; gap:3px; margin-bottom:4px; }
-.inc-chip { font-family:var(--font-mono); font-size:var(--t-xs); font-weight:600; letter-spacing:.07em; text-transform:uppercase; padding:1px 5px; border-radius:2px; border:1px solid; }
+.inc-chip { font-family:var(--font-mono); font-size:var(--t-meta); font-weight:600; letter-spacing:.07em; text-transform:uppercase; padding:1px 5px; border-radius:var(--radius-sm); border:1px solid; }
 .chip-sv{color:var(--sv);border-color:rgba(107, 114, 128, .3);background:rgba(107, 114, 128, .06);}
 .chip-or{color:var(--or);border-color:rgba(224,123,26,.3);background:rgba(224,123,26,.06);}
 .chip-rd{color:var(--rd);border-color:rgba(201,48,48,.3);background:rgba(201,48,48,.06);}
@@ -408,13 +444,16 @@ body.mode-mobile #wx-cfg-modal { display:none; }
   font-size:var(--t-wx-temp); color:var(--text);
 }
 .wx-unit { font-size:.36em; font-weight:300; color:var(--text-muted); vertical-align:super; }
-.wx-sum  { font-size:var(--t-base); font-weight:600; color:var(--text); line-height:1.2; margin-bottom:4px; }
+.wx-sum  { font-size:var(--t-base); font-weight:600; color:var(--text); line-height:1.2; margin-bottom:4px; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
 .wx-current { display:flex; align-items:center; gap:clamp(12px,2vw,24px); width:100%; justify-content:flex-start; }
 .wx-dial-outer { position:relative; display:inline-flex; padding:clamp(14px,1.4vw,20px); align-items:center; justify-content:center; margin-left:clamp(4px,0.5vw,10px); flex-shrink:0; }
 .wx-dial-svg { position:absolute; inset:0; width:100%; height:100%; transform:rotate(135deg); overflow:visible; }
 .wx-dial-bg { fill:none; stroke:rgba(255,255,255,0.04); stroke-width:3.5; }
-.wx-dial-meter { fill:none; stroke-width:3.5; stroke-linecap:round; transition:all 1.5s cubic-bezier(0.4, 0, 0.2, 1); }
-.wx-hl   { display:flex; gap:clamp(8px,.8vw,14px); font-family:var(--font-mono); font-size:var(--t-sm); font-weight:500; margin-top:2px; }
+.wx-dial-meter { fill:none; stroke-width:3.5; stroke-linecap:round; transition:all var(--dur-slow) var(--ease-out); }
+/* Each value stays whole ("H 60°" never splits across lines); on a
+   narrow card a whole value moves to the next line instead (P3). */
+.wx-hl   { display:flex; flex-wrap:wrap; column-gap:clamp(8px,.8vw,14px); font-family:var(--font-mono); font-size:var(--t-sm); font-weight:500; margin-top:2px; }
+.wx-hl > * { white-space:nowrap; }
 .wx-hi   { color:var(--hi); } .wx-lo { color:var(--lo); }
 .wx-precip { display:inline-flex; align-items:center; gap:3px; color:var(--text-muted); }
 .wx-precip .wx-svg { width:.85em; height:.85em; }
@@ -446,7 +485,7 @@ body.mode-mobile #wx-cfg-modal { display:none; }
 .h-prec { font-family:var(--font-mono); font-size:var(--t-xs); color:var(--text-muted); }
 .wx-forecast { flex:1; display:flex; flex-direction:column; min-height:0; }
 .wx-f-viewport { position:relative; flex:1; overflow:hidden; min-height:0; }
-.wx-f-track { display:flex; height:100%; transition:transform 0.7s cubic-bezier(0.23, 1, 0.32, 1); }
+.wx-f-track { display:flex; height:100%; transition:transform var(--dur-slow) var(--ease-out); }
 .wx-f-slide { width:100%; flex-shrink:0; display:flex; flex-direction:column; overflow:hidden; }
 /* overflow:hidden above is load-bearing: these slides sit side by side in
    one flex track, so anything a slide paints outside its own box (the
@@ -454,14 +493,19 @@ body.mode-mobile #wx-cfg-modal { display:none; }
    often) lands on top of the NEXT slide instead of being clipped. */
 .wx-f-progress { position:absolute; bottom:0; left:0; right:0; height:2px; background:rgba(255,255,255,0.04); z-index:10; }
 .wx-f-progress-fill { height:100%; background:var(--text-muted); width:0; }
+/* Clamped to whole lines that fit above the progress bar (P3) — see
+   _clampToFit(); without it a short TV screen showed half a line
+   running under the bar. */
 .wx-f-summary-text {
   font-family: var(--font-sans);
-  font-size: var(--t-base);
+  font-size: var(--t-reading);
   line-height: 1.5;
-  color: var(--text-dim);
+  color: var(--text-muted);
   padding: clamp(4px, 0.4vw, 8px) 0;
-  flex: 1;
+  margin-bottom: 6px;
+  flex: 1; min-height: 0;
 }
+.wx-f-summary-text.clamped { flex: 0 1 auto; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; padding-bottom: 0; }
 /* Climate Almanac — a range track instead of two flat number boxes, so
    "today vs. normal vs. record" is a position you can read at a glance
    rather than three numbers you have to compare in your head. Built
@@ -506,26 +550,33 @@ body.mode-mobile #wx-cfg-modal { display:none; }
 .np-container { display: flex; align-items: center; gap: clamp(10px, 1.2vw, 18px); }
 .np-record {
   width: clamp(55px, 6.5vw, 85px); height: clamp(55px, 6.5vw, 85px);
-  background: radial-gradient(circle, #222 0%, #000 100%);
+  /* Grooves and a light rim so the disc reads against a dark panel even
+     with no album art (P10). */
+  background:
+    repeating-radial-gradient(circle, rgba(255,255,255,.05) 0 1px, transparent 1px 4px),
+    radial-gradient(circle, #34383d 0%, #1b1d20 70%, #121315 100%);
   border-radius: 50%; position: relative; flex-shrink: 0;
   box-shadow: 0 4px 15px rgba(0,0,0,0.6);
   animation: sw-spin 8s linear infinite;
-  border: 1px solid rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.18);
 }
 .np-record::after {
-  content: ''; position: absolute; inset: 18%; border-radius: 50%;
+  content: ''; position: absolute; inset: 30%; border-radius: 50%;
+  background-color: #5b6470;
   background-image: var(--art); background-size: cover; background-position: center;
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18);
 }
+/* With album art, the art fills most of the disc so it can be seen. */
+.np-record.has-art::after { inset: 9%; }
 .np-record::before {
   content: ''; position: absolute; top: 50%; left: 50%; width: 4px; height: 4px;
   background: var(--ink); border-radius: 50%; transform: translate(-50%, -50%);
   z-index: 2; border: 1px solid rgba(255,255,255,0.1);
 }
 .np-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.np-track  { font-family: var(--font-sans); font-weight: 700; font-size: var(--t-sm); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.np-artist { font-family: var(--font-sans); font-weight: 500; font-size: var(--t-xs); color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.np-album  { font-family: var(--font-sans); font-weight: 400; font-size: var(--t-xs); color: var(--text-faint); font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-track  { font-family: var(--font-sans); font-weight: 700; font-size: var(--t-title); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-artist { font-family: var(--font-sans); font-weight: 500; font-size: var(--t-body); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-album  { font-family: var(--font-sans); font-weight: 400; font-size: var(--t-meta); color: var(--text-faint); font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-viz { display: flex; align-items: flex-end; gap: 2px; height: 10px; margin-top: 4px; }
 .np-viz-bar { width: 2px; background: var(--good); border-radius: 1px; animation: np-dance 0.7s ease-in-out infinite alternate; }
 @keyframes np-dance { from { height: 2px; } to { height: 10px; } }
@@ -540,7 +591,11 @@ body.mode-mobile #wx-cfg-modal { display:none; }
 .ha-alert { height:100%; box-sizing:border-box; padding: clamp(10px,1.2vw,16px); display:flex; flex-direction:column; justify-content:center; gap:8px; }
 .ha-alert--door { background: rgba(var(--danger-rgb),.14); border-left: 3px solid var(--danger); }
 .ha-alert-row { display:flex; align-items:center; gap: clamp(10px,1.2vw,16px); min-width:0; }
-.ha-alert-ic { flex-shrink:0; position:relative; width: clamp(26px,2.8vw,38px); height: clamp(26px,2.8vw,38px); display:flex; overflow:visible; }
+.ha-alert-ic { flex-shrink:0; position:relative; width: clamp(26px,2.8vw,38px); height: clamp(26px,2.8vw,38px); display:flex; overflow:visible; margin: 0 clamp(10px,1.1vw,15px); }
+/* The emphasis arcs reach 38% past the icon box on each side; the margin
+   above reserves that room so they stop running into the title (P4).
+   Same overhang the small screen already uses. */
+.ha-alert-arcs { inset:-38% !important; width:176% !important; height:176% !important; }
 .ha-alert-ic .wx-svg { width:100%; height:100%; position:relative; z-index:1; }
 .ha-alert--door .ha-alert-ic { color: var(--danger); }
 .ha-alert--broadcast .ha-alert-ic { color: var(--text); }
@@ -550,7 +605,7 @@ body.mode-mobile #wx-cfg-modal { display:none; }
    RundownAlertIcons.ARCS_CSS, injected at startup — shared with the
    clock view's toasts. */
 .ha-alert-body { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
-.ha-alert-title { font-family:var(--font-sans); font-weight:700; font-size:var(--t-sm); color:var(--text); text-transform:uppercase; letter-spacing:.05em; }
+.ha-alert-title { font-family:var(--font-sans); font-weight:700; font-size:var(--t-title); color:var(--text); text-transform:uppercase; letter-spacing:.05em; }
 .ha-alert-sub { font-family:var(--font-sans); font-size:var(--t-xs); color:var(--text-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .ha-alert-msg { font-family:var(--font-sans); font-size:var(--t-xs); color:var(--text); line-height:1.35; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
 .ha-alert-progress { flex-shrink:0; height:2px; border-radius:1px; background:rgba(255,255,255,.1); overflow:hidden; }
@@ -616,6 +671,12 @@ body.admin #ticker-resizer { display:block; }
   font-family:var(--font-sans); font-size:calc(var(--ticker-h) * 0.32); font-weight:700;
   letter-spacing:.15em; text-transform:uppercase; color:var(--text-dim);
 }
+/* Soft edges so headlines fade in and out instead of being cut
+   mid-letter against the label (P5). */
+#tick-scroll, #bb-ticker-scroll {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
+          mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
+}
 #tick-scroll { flex:1; overflow:hidden; display:flex; align-items:center; min-width:0; }
 #tick-track  { display:flex; align-items:center; white-space:nowrap; will-change:transform; }
 .t-item {
@@ -631,7 +692,7 @@ body.admin #grid-overlay { display:block; }
 #admin-pill {
   display:none; position:fixed; top:10px; left:50%; transform:translateX(-50%);
   z-index:900; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.18);
-  border-radius:2px; padding:4px 18px;
+  border-radius:var(--radius-sm); padding:4px 18px;
   font-family:var(--font-sans); font-size:var(--t-xs); font-weight:700;
   letter-spacing:.15em; text-transform:uppercase; color:var(--text-muted);
   pointer-events:none;
@@ -721,7 +782,7 @@ body.admin .resize-handle { display:block; }
 .cfg-hint { font-size:var(--t-xs); color:var(--text-faint); margin-top:3px; line-height:1.55; }
 .cfg-actions { display:flex; gap:8px; justify-content:space-between; margin-top:18px; padding-top:14px; border-top:1px solid var(--rule); flex-wrap:wrap; }
 .cfg-actions-right { display:flex; gap:8px; }
-.toast { position:fixed; bottom:calc(var(--ticker-h)+10px); left:50%; transform:translateX(-50%); z-index:9999; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18); border-radius:2px; padding:5px 18px; font-family:var(--font-sans); font-size:var(--t-xs); font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:var(--text-dim); backdrop-filter:blur(8px); white-space:nowrap; max-width:90vw; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
+.toast { position:fixed; bottom:calc(var(--ticker-h)+10px); left:50%; transform:translateX(-50%); z-index:9999; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18); border-radius:var(--radius-sm); padding:5px 18px; font-family:var(--font-sans); font-size:var(--t-xs); font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:var(--text-dim); backdrop-filter:blur(8px); white-space:nowrap; max-width:90vw; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
 @keyframes fadeUp { from{opacity:0;transform:translateY(4px) translateX(-50%)} to{opacity:1;transform:translateY(0) translateX(-50%)} }
 .toast { animation:fadeUp .25s ease forwards; }
 /* ── Display pairing (TV / kiosk browsers, see connectDisplay()) ── */
@@ -737,7 +798,7 @@ body.admin .resize-handle { display:block; }
 #pair li::before { counter-increment:step; content:counter(step); font-family:var(--font-mono); font-weight:600; color:var(--text); }
 #pair .pair-code { font-family:var(--font-mono); font-weight:600; font-size:clamp(34px,8vh,96px); line-height:1; letter-spacing:.1em; color:var(--text); }
 #pair .pair-url { font-family:var(--font-mono); font-size:clamp(12px,2vh,22px); color:var(--text-faint); overflow-wrap:anywhere; }
-#pair .pair-bar { height:3px; border-radius:2px; background:rgba(255,255,255,.1); overflow:hidden; }
+#pair .pair-bar { height:3px; border-radius:var(--radius-sm); background:rgba(255,255,255,.1); overflow:hidden; }
 #pair .pair-bar-fill { height:100%; width:100%; background:var(--good); transform-origin:left center; }
 #pair .pair-status { min-height:1.4em; font-size:clamp(14px,2.5vh,28px); color:var(--text-dim); }
 #pair .pair-status.bad { color:var(--danger); }
@@ -834,13 +895,15 @@ body.admin #add-widget-menu.open { display:block; animation: awm-pop .16s cubic-
 }
 .awm-item.hidden-widget .awm-item-dot { background:var(--good); }
 
-#scripture-body { flex:1; display:flex; flex-direction:column; justify-content:center; gap:6px; min-height:0; overflow:hidden; }
-.sotd-ref  { font-family:var(--font-mono); font-size:var(--t-xs); font-weight:600; letter-spacing:.1em; color:var(--text-faint); text-transform:uppercase; }
-.sotd-text { font-family:var(--font-sans); font-size:var(--t-sm); color:var(--text-muted); line-height:1.65; flex:1; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:8; }
+#scripture-body { flex:1; display:flex; flex-direction:column; justify-content:center; gap:clamp(6px,.6vw,10px); min-height:0; overflow:hidden; }
+.sotd-ref  { font-family:var(--font-mono); font-size:var(--t-label); font-weight:600; letter-spacing:.1em; color:var(--text-faint); text-transform:uppercase; }
+/* Same reading size as the forecast summary (P11); a short passage sits
+   in the middle of the panel instead of hugging the top. */
+.sotd-text { font-family:var(--font-sans); font-size:var(--t-reading); color:var(--text); line-height:1.6; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:8; }
 
 #todo-body { flex:1; display:flex; flex-direction:column; min-height:0; overflow:hidden; gap:0; position: relative; }
 #todo-scroll-track { width: calc(100% - 6px); /* Make space for scrollbar */ }
-.todo-scrollbar { position: absolute; right: 0; top: 6px; bottom: 6px; width: 2px; background: rgba(255,255,255,0.05); border-radius: 1px; opacity: 0; transition: opacity 0.4s; pointer-events: none; z-index: 10; }
+.todo-scrollbar { position: absolute; right: 0; top: 6px; bottom: 6px; width: 2px; background: rgba(255,255,255,0.05); border-radius: 1px; opacity: 0; transition: opacity var(--ease); pointer-events: none; z-index: 10; }
 .todo-scroll-thumb { position: absolute; top: 0; width: 100%; background: rgba(255,255,255,0.22); border-radius: 1px; min-height: 14px; transition: top 0.05s linear; }
 .todo-list-head {
   font-family:var(--font-sans); font-size:var(--t-xs); font-weight:700;
@@ -882,23 +945,36 @@ body.admin #add-widget-menu.open { display:block; animation: awm-pop .16s cubic-
   --border:  rgba(255,255,255,0.10);
   --rule:    rgba(255,255,255,0.09);
   --divider: rgba(255,255,255,0.055);
-  --radius-lg: 5px;
-  --t-2xs:  clamp(0.60rem, 0.54rem + 0.30vw, 0.72rem);
-  --t-xs:   clamp(0.68rem, 0.60rem + 0.35vw, 0.82rem);
-  --t-sm:   clamp(0.78rem, 0.68rem + 0.45vw, 0.95rem);
-  --t-base: clamp(0.88rem, 0.76rem + 0.55vw, 1.08rem);
-  --t-lg:   clamp(1.05rem, 0.90rem + 0.70vw, 1.35rem);
-  --t-xl:   clamp(1.30rem, 1.05rem + 1.10vw, 1.80rem);
-  --t-2xl:  clamp(1.80rem, 1.30rem + 2.20vw, 2.80rem);
-  --t-hero: clamp(4.2rem, 2.4rem + 9vw, 7.5rem);
+  /* Same ladder shape as the desktop one, tuned for a screen seen up
+     close. vmax, not vw: on a 960x480 or a phone held sideways that's the
+     width, as before, and a phone held upright now gets the same sizes
+     instead of falling to every rung's minimum. Wrapped in --text-scale
+     like the desktop ladder, so Settings -> Text Size reaches here too. */
+  --t-2xs:  calc(clamp(0.60rem, 0.54rem + 0.30vmax, 0.72rem) * var(--text-scale));
+  --t-xs:   calc(clamp(0.68rem, 0.60rem + 0.35vmax, 0.82rem) * var(--text-scale));
+  --t-sm:   calc(clamp(0.78rem, 0.68rem + 0.45vmax, 0.95rem) * var(--text-scale));
+  --t-base: calc(clamp(0.88rem, 0.76rem + 0.55vmax, 1.08rem) * var(--text-scale));
+  --t-lg:   calc(clamp(1.05rem, 0.90rem + 0.70vmax, 1.35rem) * var(--text-scale));
+  --t-xl:   calc(clamp(1.30rem, 1.05rem + 1.10vmax, 1.80rem) * var(--text-scale));
+  --t-2xl:  calc(clamp(1.80rem, 1.30rem + 2.20vmax, 2.80rem) * var(--text-scale));
+  --t-hero: calc(clamp(4.2rem, 2.4rem + 9vw, 7.5rem) * var(--text-scale));
+  /* Roles, re-declared so they resolve against the ladder above. */
+  --t-label:   var(--t-xs);
+  --t-meta:    var(--t-sm);
+  --t-body:    var(--t-base);
+  --t-reading: var(--t-lg);
+  --t-title:   var(--t-xl);
   --bar-h:  clamp(38px, 9vh, 50px);
+  --mob-pad-y: clamp(14px,2.4vh,26px);
+  --mob-pad-x: clamp(20px,3vw,40px);
 }
 
-#mob-app { position:relative; z-index:2; width:100%; height:100%; display:flex; flex-direction:column; }
+#mob-app { position:relative; z-index:2; width:100%; height:100%; display:flex; flex-direction:column;
+  --t-wx-hero: calc(clamp(2.4rem, 1.2rem + 3.2vmax, 3.6rem) * var(--text-scale)); }
 
 /* ── Slide stage ─────────────────────────────────────────────────── */
 #mob-app #mob-stage { position:relative; flex:1; min-height:0; overflow:hidden; }
-#mob-app #mob-track { display:flex; height:100%; width:100%; transition:transform .68s cubic-bezier(.23,1,.32,1); }
+#mob-app #mob-track { display:flex; height:100%; width:100%; transition:transform var(--dur-slow) var(--ease-out); }
 /* The "card" — same glass-panel treatment as a desktop .panel (tinted
    surface + blur + hairline border) so mobile keeps the app's frosted-
    glass-over-photo identity instead of sitting flat on the raw photo.
@@ -907,7 +983,7 @@ body.admin #add-widget-menu.open { display:block; animation: awm-pop .16s cubic-
    part of that rigid motion rather than fading on its own. */
 #mob-app .mob-slide {
   width:100%; height:100%; flex-shrink:0; display:flex; flex-direction:column;
-  padding:clamp(14px,2.4vh,26px) clamp(20px,3vw,40px);
+  padding:var(--mob-pad-y) var(--mob-pad-x);
   background: var(--surface);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -917,17 +993,21 @@ body.admin #add-widget-menu.open { display:block; animation: awm-pop .16s cubic-
 #mob-app .mob-content {
   flex:1; min-height:0; display:flex; flex-direction:column;
   opacity:0; transform:translateY(16px);
-  transition: opacity .4s cubic-bezier(.22,.9,.32,1), transform .4s cubic-bezier(.22,.9,.32,1);
+  transition: opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-out);
 }
 #mob-app .mob-content.show { opacity:1; transform:translateY(0); }
-#mob-app .mob-content.leaving { opacity:0; transform:translateY(-12px); transition: opacity .22s ease, transform .22s ease; }
+#mob-app .mob-content.leaving { opacity:0; transform:translateY(-12px); transition: opacity var(--ease), transform var(--ease); }
 
 #mob-app .mc-heading {
-  flex-shrink:0; font-family:var(--font-sans); font-size:var(--t-xs); font-weight:700;
+  flex-shrink:0; font-family:var(--font-sans); font-size:var(--t-label); font-weight:700;
   letter-spacing:.16em; text-transform:uppercase; color:var(--text-muted);
+  line-height:1.4;
   padding-bottom:clamp(6px,1vh,10px); margin-bottom:clamp(8px,1.4vh,14px);
   border-bottom:1px solid var(--rule);
   display:flex; align-items:center; gap:8px;
+  /* Room for the page dots, which sit on this line (P16); updateDots()
+     keeps --dots-w in step with how many there are. */
+  padding-right:calc(var(--dots-w, 0px) + 12px);
 }
 #mob-app .mc-heading::after { content:''; flex:1; height:1px; background:var(--divider); }
 /* "as of 2:13 PM" — a card showing an older copy because its source won't load */
@@ -984,8 +1064,10 @@ body.admin #add-widget-menu.open { display:block; animation: awm-pop .16s cubic-
    against #mob-app's own top edge (it's the first flex child, nothing
    above it), so the two containing blocks agree here, unlike
    #mob-progress's bottom offset below. */
-#mob-app #mob-dots { position:absolute; top:clamp(10px,1.6vh,16px); right:clamp(16px,2.4vw,28px); z-index:5; display:flex; gap:6px; isolation:isolate; transform:translateZ(0); }
-#mob-app .mob-dot { width:5px; height:5px; border-radius:50%; background:#5f666f; transition:background var(--ease), transform var(--ease); transform:translateZ(0); will-change:transform,background; }
+/* Centred on the heading's line, right-aligned with the card's padding
+   (P16), instead of floating over the heading rule. */
+#mob-app #mob-dots { position:absolute; top:calc(var(--mob-pad-y) + (var(--t-label) * 1.4 - 6px) / 2); right:var(--mob-pad-x); z-index:5; display:flex; gap:7px; isolation:isolate; transform:translateZ(0); }
+#mob-app .mob-dot { width:6px; height:6px; border-radius:50%; background:#5f666f; transition:background var(--ease), transform var(--ease); transform:translateZ(0); will-change:transform,background; }
 #mob-app .mob-dot.current { background:#ffffff; transform:scale(1.3) translateZ(0); }
 
 /* ── Clock module ────────────────────────────────────────────────── */
@@ -1004,16 +1086,18 @@ body.admin #add-widget-menu.open { display:block; animation: awm-pop .16s cubic-
    Weather module isn't just current-conditions-plus-hourly anymore. */
 #mob-app .mc-weather { flex:1; min-height:0; display:flex; flex-direction:column; gap:clamp(6px,1.1vh,12px); }
 #mob-app .mw-top { display:flex; align-items:center; gap:clamp(12px,2vw,22px); flex-shrink:0; }
-#mob-app .mw-icon { font-size:clamp(2.1rem,5.2vh,3.2rem); line-height:1; flex-shrink:0; }
-#mob-app .mw-temp { font-family:var(--font-mono); font-weight:600; font-size:clamp(2.1rem,5.2vh,3.2rem); line-height:1; color:var(--text); flex-shrink:0; }
+/* Current conditions lead the slide (P14): the temperature is the hero,
+   the condition is a title, and the stats are readable body text. */
+#mob-app .mw-icon { font-size:var(--t-wx-hero); line-height:1; flex-shrink:0; }
+#mob-app .mw-temp { font-family:var(--font-mono); font-weight:600; font-size:var(--t-wx-hero); line-height:1; color:var(--text); flex-shrink:0; }
 #mob-app .mw-unit { font-size:.36em; font-weight:300; color:var(--text-muted); vertical-align:super; }
 #mob-app .mw-side { min-width:0; display:flex; flex-direction:column; gap:2px; }
-#mob-app .mw-sum { font-family:var(--font-sans); font-weight:600; font-size:var(--t-base); color:var(--text); }
-#mob-app .wx-hl { display:flex; gap:clamp(8px,1.2vw,16px); font-family:var(--font-mono); font-size:var(--t-xs); font-weight:500; }
+#mob-app .mw-sum { font-family:var(--font-sans); font-weight:600; font-size:var(--t-title); color:var(--text); line-height:1.2; }
+#mob-app .wx-hl { display:flex; gap:clamp(8px,1.2vw,16px); font-family:var(--font-mono); font-size:var(--t-body); font-weight:500; white-space:nowrap; }
 #mob-app .wx-hi { color:var(--hi); } #mob-app .wx-lo { color:var(--lo); }
 #mob-app .wx-precip { display:inline-flex; align-items:center; gap:3px; color:var(--text-muted); }
 #mob-app .wx-precip .wx-svg { width:.85em; height:.85em; }
-#mob-app .mw-meta { font-family:var(--font-sans); font-size:var(--t-2xs); color:var(--text-muted); line-height:1.5; }
+#mob-app .mw-meta { font-family:var(--font-sans); font-size:var(--t-meta); color:var(--text-muted); line-height:1.5; }
 #mob-app .mw-hourly { flex-shrink:0; min-height:clamp(54px,12vh,74px); display:grid; grid-template-columns:repeat(5,1fr); gap:clamp(6px,1vw,12px); position:relative; }
 
 /* ── Broadcast forecast skin — the IntelliStar theme's weather: a
@@ -1051,10 +1135,10 @@ body.admin #add-widget-menu.open { display:block; animation: awm-pop .16s cubic-
 .wx-is-card {
   flex:1; min-height:0; display:flex; gap:clamp(14px,2.2vw,26px);
   opacity:0; transform:translateY(10px);
-  transition:opacity .32s cubic-bezier(.22,.9,.32,1), transform .32s cubic-bezier(.22,.9,.32,1);
+  transition:opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-out);
 }
 .wx-is-card.show { opacity:1; transform:translateY(0); }
-.wx-is-card.leaving { opacity:0; transform:translateY(-8px); transition:opacity .18s ease, transform .18s ease; }
+.wx-is-card.leaving { opacity:0; transform:translateY(-8px); transition:opacity var(--ease), transform var(--ease); }
 
 .wx-is-left { flex-shrink:0; width:clamp(120px,15vw,190px); display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding-right:clamp(10px,1.6vw,18px); border-right:1px solid var(--rule); }
 .wx-is-day { font-family:var(--font-sans); font-weight:800; font-size:var(--t-lg); letter-spacing:.03em; color:var(--text); }
@@ -1079,7 +1163,7 @@ body.admin #add-widget-menu.open { display:block; animation: awm-pop .16s cubic-
 .wx-is-dial-outer { position:relative; flex-shrink:0; width:clamp(120px,17vh,190px); height:clamp(120px,17vh,190px); display:flex; align-items:center; justify-content:center; }
 .wx-is-dial-svg { position:absolute; inset:0; width:100%; height:100%; transform:rotate(135deg); overflow:visible; }
 .wx-is-dial-bg { fill:none; stroke:rgba(255,255,255,.06); stroke-width:3.5; }
-.wx-is-dial-meter { fill:none; stroke-width:3.5; stroke-linecap:round; transition:all 1.2s cubic-bezier(.4,0,.2,1); }
+.wx-is-dial-meter { fill:none; stroke-width:3.5; stroke-linecap:round; transition:all var(--dur-slow) var(--ease-out); }
 .wx-is-dial-center { position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; gap:2px; }
 .wx-is-dial-ic { font-size:clamp(1.6rem,4.6vh,2.6rem); display:flex; }
 .wx-is-dial-ic .wx-svg { width:1em; height:1em; }
@@ -1113,19 +1197,19 @@ body.admin #add-widget-menu.open { display:block; animation: awm-pop .16s cubic-
   background:rgba(255,255,255,.05); border:1px solid var(--rule); border-radius:var(--radius-sm);
 }
 .wx-is-hazard--warn { background:rgba(var(--danger-rgb),.16); border-color:rgba(var(--danger-rgb),.35); }
-.wx-is-hazard-tag { flex-shrink:0; font-family:var(--font-sans); font-size:var(--t-2xs); font-weight:800; letter-spacing:.09em; padding:2px 7px; border-radius:2px; background:rgba(255,255,255,.12); color:var(--text); }
+.wx-is-hazard-tag { flex-shrink:0; font-family:var(--font-sans); font-size:var(--t-2xs); font-weight:800; letter-spacing:.09em; padding:2px 7px; border-radius:var(--radius-sm); background:rgba(255,255,255,.12); color:var(--text); }
 .wx-is-hazard--warn .wx-is-hazard-tag { background:var(--danger); color:var(--ink); }
 .wx-is-hazard-msg { min-width:0; font-family:var(--font-sans); font-size:var(--t-xs); color:var(--text-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
 .wx-is-tabs { flex-shrink:0; display:flex; align-items:center; gap:clamp(14px,2.2vw,26px); }
 .wx-is-tab-ic { flex-shrink:0; font-size:var(--t-icon-sm); color:var(--text-faint); display:flex; }
 .wx-is-tab-ic .wx-svg { width:1em; height:1em; }
-.wx-is-tab { flex:1; min-width:0; display:flex; align-items:center; gap:7px; opacity:.5; transition:opacity .3s ease; }
+.wx-is-tab { flex:1; min-width:0; display:flex; align-items:center; gap:7px; opacity:.5; transition:opacity var(--ease); }
 .wx-is-tab.active { opacity:1; }
 .wx-is-tab-label { font-family:var(--font-sans); font-size:var(--t-sm); font-weight:600; color:var(--text); }
 /* Progress itself lives on the main #mob-progress bar now (one segment
    per tab) — this dot is just a lightweight "which tab is active" cue. */
-.wx-is-tab-dot { flex-shrink:0; width:5px; height:5px; border-radius:50%; background:rgba(255,255,255,.25); transition:background .3s ease, transform .3s ease; }
+.wx-is-tab-dot { flex-shrink:0; width:5px; height:5px; border-radius:50%; background:rgba(255,255,255,.25); transition:background var(--ease), transform var(--ease); }
 .wx-is-tab.active .wx-is-tab-dot { background:var(--text); transform:scale(1.3); }
 
 /* The standard heading ("WEATHER") is redundant once the broadcast
@@ -1141,7 +1225,7 @@ body.theme-is #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:none
    the same "story" pattern as Instagram/Snapchat's multi-part stories. */
 #mob-app .mw-subrotate { flex:1; min-height:0; display:flex; flex-direction:column; gap:clamp(8px,1.4vh,12px); }
 #mob-app .wx-seg-bar { flex-shrink:0; display:flex; gap:4px; }
-#mob-app .wx-seg { flex:1; height:3px; border-radius:2px; background:#3a3f46; overflow:hidden; isolation:isolate; transform:translateZ(0); }
+#mob-app .wx-seg { flex:1; height:3px; border-radius:var(--radius-sm); background:#3a3f46; overflow:hidden; isolation:isolate; transform:translateZ(0); }
 /* translateZ(0) here isolates the segment fill onto its own compositor
    layer — same Android backdrop-filter black-blend bug as #mob-progress
    above; this bar reuses the same #mob-progress slot for Weather. */
@@ -1151,23 +1235,25 @@ body.theme-is #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:none
 #mob-app .wx-f-slide {
   flex:1; display:flex; flex-direction:column; min-height:0;
   opacity:0; transform:translateY(10px);
-  transition:opacity .32s cubic-bezier(.22,.9,.32,1), transform .32s cubic-bezier(.22,.9,.32,1);
+  transition:opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-out);
 }
 #mob-app .wx-f-slide.show { opacity:1; transform:translateY(0); }
-#mob-app .wx-f-slide.leaving { opacity:0; transform:translateY(-8px); transition:opacity .18s ease, transform .18s ease; }
-#mob-app .wx-sec { flex-shrink:0; font-family:var(--font-sans); font-size:var(--t-2xs); font-weight:600; letter-spacing:.13em; text-transform:uppercase; color:var(--text-faint); border-bottom:1px solid var(--rule); padding-bottom:4px; margin-bottom:clamp(6px,1.2vh,12px); }
-#mob-app .wx-f-summary-text { flex:1; min-height:0; font-family:var(--font-sans); font-size:var(--t-sm); line-height:1.55; color:var(--text-dim); }
+#mob-app .wx-f-slide.leaving { opacity:0; transform:translateY(-8px); transition:opacity var(--ease), transform var(--ease); }
+#mob-app .wx-sec { flex-shrink:0; font-family:var(--font-sans); font-size:var(--t-label); font-weight:600; letter-spacing:.13em; text-transform:uppercase; color:var(--text-faint); border-bottom:1px solid var(--rule); padding-bottom:4px; margin-bottom:clamp(6px,1.2vh,12px); }
+#mob-app .wx-f-summary-text { flex:1; min-height:0; font-family:var(--font-sans); font-size:var(--t-body); line-height:1.55; color:var(--text-muted); }
 /* The three plain-paragraph products (Next 12 Hours / period summaries)
    have nothing else in their card — at the base --t-sm size they sat as
    a couple of small lines lost in a mostly-empty box. Scaled by
    viewport height (not a fixed cap) so it keeps using the space it's
    given on any screen, and centered since the sentence rarely fills
    the whole box even at this size. */
+/* Reading size, not the biggest text on the slide (P14). Centred since
+   the sentence rarely fills the box. */
 #mob-app .wx-f-text {
   display:flex; flex-direction:column; justify-content:center;
-  font-size:clamp(1.1rem, 0.65rem + 3.2vh, 1.9rem);
-  line-height:1.5;
-  font-weight:500;
+  font-size:var(--t-reading);
+  line-height:1.55;
+  font-weight:400;
 }
 
 #mob-app .wx-forecast { flex:1; min-height:0; display:flex; flex-direction:column; justify-content:space-evenly; }
@@ -1238,7 +1324,7 @@ body.theme-is #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:none
 #mob-app .h-time { font-family:var(--font-mono); font-size:var(--t-xs); color:var(--text-muted); }
 #mob-app .h-ic { font-size:clamp(1rem,2.4vh,1.5rem); }
 #mob-app .h-temp { font-family:var(--font-mono); font-size:var(--t-sm); font-weight:500; color:var(--text); }
-#mob-app .h-prec { font-family:var(--font-mono); font-size:var(--t-2xs); color:var(--text-muted); }
+#mob-app .h-prec { font-family:var(--font-mono); font-size:var(--t-xs); color:var(--text-muted); }
 #mob-app .wx-svg { width:1em; height:1em; fill:none; stroke:none; vertical-align:-0.125em; overflow:visible; }
 #mob-app .sw-sun { transform-origin:center; animation:sw-spin 12s linear infinite; }
 #mob-app .sw-moon { transform-origin:center; animation:sw-rock 4s ease-in-out infinite; }
@@ -1249,12 +1335,12 @@ body.theme-is #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:none
 
 /* ── Agenda module (reuses rundown.html's agenda-row markup/classes) ── */
 #mob-app #mob-agenda-body { flex:1; display:flex; flex-direction:column; min-height:0; overflow:hidden; gap:0; }
-#mob-app .agenda-row { flex:1; display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid var(--divider); min-height:0; }
+#mob-app .agenda-row { flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid var(--divider); padding:clamp(10px,1.8vh,16px) 0; }
 #mob-app .agenda-row:last-child { border-bottom:none; }
-#mob-app .a-title { font-family:var(--font-sans); font-weight:400; font-size:var(--t-base); color:var(--text); flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#mob-app .a-title { font-family:var(--font-sans); font-weight:400; font-size:var(--t-body); color:var(--text); flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #mob-app .a-title.priv { color:var(--text-muted); font-style:italic; }
-#mob-app .a-when { font-family:var(--font-mono); font-weight:500; font-size:var(--t-sm); color:var(--text-dim); white-space:nowrap; text-align:right; flex-shrink:0; letter-spacing:.03em; }
-#mob-app .tag-now { font-family:var(--font-sans); font-weight:700; font-size:calc(var(--t-xs)*.9); letter-spacing:.1em; text-transform:uppercase; color:#d4d8dc; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.18); border-radius:2px; padding:1px 6px; margin-right:6px; }
+#mob-app .a-when { font-family:var(--font-mono); font-weight:500; font-size:var(--t-meta); color:var(--text-muted); white-space:nowrap; text-align:right; flex-shrink:0; letter-spacing:.03em; }
+#mob-app .tag-now { font-family:var(--font-sans); font-weight:700; font-size:calc(var(--t-xs)*.9); letter-spacing:.1em; text-transform:uppercase; color:#d4d8dc; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.18); border-radius:var(--radius-sm); padding:1px 6px; margin-right:6px; }
 
 /* ── Metro module (reuses rundown.html's metro-* markup/classes) ──── */
 /* Stations sit side-by-side (see #mob-metro-stns-wrap's JS-set flex-direction:
@@ -1262,11 +1348,19 @@ body.theme-is #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:none
    only ~437px of height, so stacking 2+ stations was fighting each other
    for vertical room while most of the width sat empty. Side-by-side
    gives each station the slide's full height and roomier rows. */
+#mob-app .metro-stns { flex-direction:row; gap:0; }
 #mob-app .metro-station { flex:1; min-width:0; display:flex; flex-direction:column; min-height:0; }
-#mob-app .metro-station + .metro-station { padding-left:clamp(16px,2.4vw,28px); margin-left:clamp(16px,2.4vw,28px); border-left:1px solid var(--rule); }
+#mob-app .metro-station + .metro-station { padding-left:clamp(16px,2.4vw,28px); margin-left:clamp(16px,2.4vw,28px); border-left:1px solid var(--rule); padding-top:0; border-top:0; }
+/* A phone held upright has no width to share: stack the stations, each
+   at its natural height, so destinations keep their names (P1). */
+@media (max-aspect-ratio: 1/1) {
+  #mob-app .metro-stns { flex-direction:column; gap:clamp(14px,2.4vh,24px); }
+  #mob-app .metro-station { flex:0 0 auto; }
+  #mob-app .metro-station + .metro-station { padding-left:0; margin-left:0; border-left:0; padding-top:clamp(14px,2.4vh,24px); border-top:1px solid var(--rule); }
+}
 #mob-app .metro-stn-head { display:flex; align-items:center; gap:10px; flex-shrink:0; margin-bottom:clamp(6px,1.2vh,12px); }
 #mob-app .metro-m { width:26px; height:26px; border-radius:50%; border:1.5px solid rgba(107,114,128,.45); display:flex; align-items:center; justify-content:center; font-family:var(--font-sans); font-size:var(--t-xs); font-weight:700; color:var(--text-muted); flex-shrink:0; }
-#mob-app .metro-stn-name { font-family:var(--font-sans); font-weight:600; font-size:var(--t-lg); color:var(--text); letter-spacing:.02em; }
+#mob-app .metro-stn-name { font-family:var(--font-sans); font-weight:600; font-size:var(--t-title); color:var(--text); letter-spacing:.02em; }
 /* flex:1/min-height:0 all the way down (table → tbody → tr) so however
    many rows there are, and however much room the incidents block above
    has left them, rows distribute (and compress) to fill exactly what's
@@ -1276,25 +1370,25 @@ body.theme-is #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:none
    overflow:hidden on the table is the hard backstop: even in a genuine
    worst case it clips rather than bleeds off-screen. */
 #mob-app .metro-msg { font-size:var(--t-base); padding:clamp(8px,1.4vh,14px); }
-#mob-app .metro-table { width:100%; border-collapse:collapse; flex:1; min-height:0; overflow:hidden; display:flex; flex-direction:column; }
-#mob-app .metro-table tbody { display:flex; flex-direction:column; flex:1; min-height:0; }
-#mob-app .metro-table tr { display:flex; align-items:center; flex:1; min-height:0; border-left:3px solid transparent; border-bottom:1px solid var(--divider); transition:height .4s ease, opacity .4s ease, padding .4s ease, border-width .4s ease; overflow:hidden; }
+#mob-app .metro-table { width:100%; border-collapse:collapse; flex:0 1 auto; min-height:0; overflow:hidden; display:flex; flex-direction:column; }
+#mob-app .metro-table tbody { display:flex; flex-direction:column; flex:0 1 auto; min-height:0; }
+#mob-app .metro-table tr { display:flex; align-items:center; flex:0 0 auto; min-height:0; border-left:3px solid transparent; border-bottom:1px solid var(--divider); transition:height var(--ease), opacity var(--ease), padding var(--ease), border-width var(--ease); overflow:hidden; }
 #mob-app .metro-table tr.removing { border-bottom-width:0 !important; }
 #mob-app .metro-table tr:last-child { border-bottom:none; }
 #mob-app .metro-table tr.sv { border-left-color:var(--sv); } #mob-app .metro-table tr.or { border-left-color:var(--or); }
 #mob-app .metro-table tr.rd { border-left-color:var(--rd); } #mob-app .metro-table tr.bl { border-left-color:var(--bl); }
 #mob-app .metro-table tr.gr { border-left-color:var(--gr); } #mob-app .metro-table tr.yl { border-left-color:var(--yl); }
-#mob-app .metro-table td { padding:clamp(4px,1.4vh,14px) clamp(6px,.8vw,10px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#mob-app .metro-table td { padding:clamp(8px,1.6vh,14px) clamp(6px,.8vw,10px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #mob-app .td-line { font-family:var(--font-mono); font-size:var(--t-sm); font-weight:600; letter-spacing:.07em; color:var(--text-faint); width:56px; min-width:56px; padding-left:10px; flex-shrink:0; }
-#mob-app .td-dest { font-family:var(--font-sans); font-size:var(--t-lg); color:var(--text); flex:1; min-width:0; }
-#mob-app .td-cars { font-family:var(--font-mono); font-size:var(--t-sm); color:var(--text-muted); text-align:center; width:28px; flex-shrink:0; }
+#mob-app .td-dest { font-family:var(--font-sans); font-size:var(--t-body); color:var(--text); flex:1; min-width:0; }
+#mob-app .td-cars { font-family:var(--font-mono); font-size:var(--t-meta); color:var(--text-muted); text-align:center; min-width:3ch; width:auto; flex-shrink:0; overflow:visible; text-overflow:clip; }
 /* Width used to be a fixed 78px against a --t-2xl number — fine for a
    single-digit "9m" but a two-digit "29m" at that size runs wider than
    78px, and since .td-min is a flex item (not a block a text-overflow
    ellipsis can act on), the overflow wasn't clipped — it bled straight
    into the next station's column. Scaling the column with the same
    viewport unit the font uses keeps them in sync at any screen size. */
-#mob-app .td-min { text-align:right; width:clamp(60px,8.5vw,96px); white-space:nowrap; flex-shrink:0; overflow:hidden; }
+#mob-app .td-min { text-align:right; min-width:4.5ch; width:auto; white-space:nowrap; flex-shrink:0; overflow:visible; text-overflow:clip; }
 #mob-app .min-num { font-family:var(--font-mono); font-size:var(--t-xl); font-weight:500; letter-spacing:-.02em; color:var(--text); }
 #mob-app .min-unit { font-family:var(--font-mono); font-size:var(--t-sm); color:var(--text-faint); margin-left:2px; }
 
@@ -1302,7 +1396,7 @@ body.theme-is #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:none
 #mob-app .arr { color:var(--good); font-weight:700; animation:blink .9s ease-in-out infinite; }
 #mob-app .inc-block { flex-shrink:0; padding:clamp(6px,1vh,10px) clamp(8px,1.2vw,14px); background:rgba(201,48,48,.06); border:1px solid rgba(201,48,48,.14); border-left:2px solid rgba(201,48,48,.4); border-radius:var(--radius-sm); margin-bottom:clamp(6px,1vh,10px); }
 #mob-app .inc-chips { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
-#mob-app .inc-chip { font-family:var(--font-mono); font-size:var(--t-2xs); font-weight:600; letter-spacing:.07em; text-transform:uppercase; padding:1px 6px; border-radius:2px; border:1px solid; }
+#mob-app .inc-chip { font-family:var(--font-mono); font-size:var(--t-2xs); font-weight:600; letter-spacing:.07em; text-transform:uppercase; padding:1px 6px; border-radius:var(--radius-sm); border:1px solid; }
 #mob-app .chip-sv {color:var(--sv);border-color:rgba(107,114,128,.3);background:rgba(107,114,128,.06);}
 #mob-app .chip-or {color:var(--or);border-color:rgba(224,123,26,.3);background:rgba(224,123,26,.06);}
 #mob-app .chip-rd {color:var(--rd);border-color:rgba(201,48,48,.3);background:rgba(201,48,48,.06);}
@@ -1314,30 +1408,33 @@ body.theme-is #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:none
 /* ── To Do module (reuses rundown.html's todo-* markup/classes) ────── */
 #mob-app #mob-todo-body { flex:1; display:flex; flex-direction:column; min-height:0; overflow:hidden; gap:0; position:relative; }
 #mob-app #todo-scroll-track { width:calc(100% - 8px); }
-#mob-app .todo-scrollbar { position:absolute; right:0; top:4px; bottom:4px; width:2px; background:rgba(255,255,255,.05); border-radius:1px; opacity:0; transition:opacity .4s; }
+#mob-app .todo-scrollbar { position:absolute; right:0; top:4px; bottom:4px; width:2px; background:rgba(255,255,255,.05); border-radius:1px; opacity:0; transition:opacity var(--ease); }
 #mob-app .todo-scroll-thumb { position:absolute; top:0; width:100%; background:rgba(255,255,255,.22); border-radius:1px; min-height:16px; transition:top .05s linear; }
-#mob-app .todo-list-head { font-family:var(--font-sans); font-size:var(--t-xs); font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--text-faint); padding:clamp(4px,.8vh,8px) 0; border-bottom:1px solid var(--rule); margin-bottom:clamp(4px,.6vh,7px); flex-shrink:0; }
+#mob-app .todo-list-head { font-family:var(--font-sans); font-size:var(--t-label); font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--text-faint); padding:clamp(4px,.8vh,8px) 0; border-bottom:1px solid var(--rule); margin-bottom:clamp(4px,.6vh,7px); flex-shrink:0; }
 #mob-app .todo-item { display:flex; align-items:flex-start; gap:10px; padding:clamp(5px,.9vh,9px) 0; border-bottom:1px solid var(--divider); flex-shrink:0; }
 #mob-app .todo-item:last-child { border-bottom:none; }
 #mob-app .todo-check { width:15px; height:15px; border-radius:50%; border:1.5px solid rgba(255,255,255,.2); flex-shrink:0; margin-top:2px; }
-#mob-app .todo-title { font-family:var(--font-sans); font-size:var(--t-base); color:var(--text); flex:1; line-height:1.4; }
-#mob-app .todo-due { font-family:var(--font-mono); font-size:var(--t-sm); color:var(--text-muted); flex-shrink:0; white-space:nowrap; }
+#mob-app .todo-title { font-family:var(--font-sans); font-size:var(--t-body); color:var(--text); flex:1; line-height:1.4; }
+#mob-app .todo-due { font-family:var(--font-mono); font-size:var(--t-meta); color:var(--text-muted); flex-shrink:0; white-space:nowrap; }
 #mob-app .todo-due.overdue { color:var(--danger); }
 
 /* ── Scripture module (reuses rundown.html's sotd-* classes) ────────── */
-#mob-app .mc-scripture { flex:1; display:flex; flex-direction:column; justify-content:center; gap:10px; }
-#mob-app .sotd-ref { font-family:var(--font-mono); font-size:var(--t-sm); font-weight:600; letter-spacing:.1em; color:var(--text-faint); text-transform:uppercase; }
-#mob-app .sotd-text { font-family:var(--font-sans); font-size:var(--t-xl); color:var(--text); line-height:1.5; }
+/* Passage centred in the card with its reference underneath, like a
+   quotation. flex:none on the text matters: the shared .sotd-text rule
+   stretches it to fill, which pinned the words to the top. */
+#mob-app .mc-scripture { flex:1; display:flex; flex-direction:column; justify-content:center; gap:clamp(12px,2vh,20px); }
+#mob-app .sotd-text { order:1; flex:none; margin:0; font-family:var(--font-sans); font-size:var(--t-title); color:var(--text); line-height:1.5; -webkit-line-clamp:10; }
+#mob-app .sotd-ref { order:2; font-family:var(--font-mono); font-size:var(--t-label); font-weight:600; letter-spacing:.1em; color:var(--text-faint); text-transform:uppercase; }
+#mob-app .sotd-ref::before { content:'— '; letter-spacing:0; }
 
 /* ── Now Playing module ─────────────────────────────────────────────── */
 #mob-app .mc-nowplaying { flex:1; display:flex; align-items:center; }
 #mob-app .np-container { display:flex; align-items:center; gap:clamp(16px,2.4vw,28px); }
-#mob-app .np-record { width:clamp(90px,16vh,140px); height:clamp(90px,16vh,140px); background:radial-gradient(circle,#222 0%,#000 100%); border-radius:50%; position:relative; flex-shrink:0; box-shadow:0 6px 20px rgba(0,0,0,.6); animation:sw-spin 8s linear infinite; border:1px solid rgba(255,255,255,.05); }
-#mob-app .np-record::after { content:''; position:absolute; inset:18%; border-radius:50%; background-image:var(--art); background-size:cover; background-position:center; box-shadow:inset 0 0 0 1px rgba(255,255,255,.1); }
+#mob-app .np-record { width:clamp(90px,16vh,140px); height:clamp(90px,16vh,140px); box-shadow:0 6px 20px rgba(0,0,0,.6); }
 #mob-app .np-record::before { content:''; position:absolute; top:50%; left:50%; width:6px; height:6px; background:var(--ink); border-radius:50%; transform:translate(-50%,-50%); z-index:2; border:1px solid rgba(255,255,255,.1); }
 #mob-app .np-info { flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; }
 #mob-app .np-track { font-family:var(--font-sans); font-weight:700; font-size:var(--t-2xl); color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-#mob-app .np-artist { font-family:var(--font-sans); font-weight:500; font-size:var(--t-lg); color:var(--text-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#mob-app .np-artist { font-family:var(--font-sans); font-weight:500; font-size:var(--t-lg); color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #mob-app .np-album { font-family:var(--font-sans); font-size:var(--t-base); color:var(--text-faint); font-style:italic; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #mob-app .np-viz { display:flex; align-items:flex-end; gap:3px; height:16px; margin-top:6px; }
 #mob-app .np-viz-bar { width:3px; background:var(--good); border-radius:1px; animation:np-dance .7s ease-in-out infinite alternate; }
@@ -1393,6 +1490,21 @@ body.theme-is #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:none
 #mob-app #bb-wx { display:flex; align-items:center; gap:6px; font-family:var(--font-mono); font-weight:600; font-size:calc(var(--bar-h) * .34); color:var(--text); white-space:nowrap; }
 #mob-app #bb-wx-icon { font-size:calc(var(--bar-h) * .42); line-height:1; display:flex; }
 #mob-app #bb-wx-icon .wx-svg { width:1em; height:1em; }
+/* Indoor temperature (P21): the thermostat's reading with its icon in the
+   heating/cooling colour. "beside" sits after the outdoor temperature;
+   "alternate" stacks the two and swaps them on a timer with the same
+   rise-and-fade the slides use. */
+#mob-app #bb-thermo { display:none; align-items:center; gap:4px; font-family:var(--font-mono); font-weight:600; font-size:calc(var(--bar-h) * .34); color:var(--text); white-space:nowrap; }
+#mob-app #bb-thermo .wx-svg { width:calc(var(--bar-h) * .38); height:calc(var(--bar-h) * .38); }
+#mob-app #bb-swap { display:grid; align-items:center; }
+#mob-app #bb-swap > * { grid-area:1/1; }
+#mob-app #bb-status.thermo-beside #bb-swap { display:flex; gap:clamp(8px,1.2vw,14px); }
+#mob-app #bb-status.thermo-beside #bb-thermo { display:flex; }
+#mob-app #bb-status.thermo-beside #bb-thermo::before { content:'·'; color:var(--rule); margin-right:clamp(4px,.6vw,8px); }
+#mob-app #bb-status.thermo-alternate #bb-thermo { display:flex; }
+#mob-app #bb-status.thermo-alternate #bb-swap > * { transition:opacity var(--ease), transform var(--dur-slow) var(--ease-out); }
+#mob-app #bb-status.thermo-alternate #bb-swap > .off { opacity:0; transform:translateY(-60%); }
+#mob-app #bb-status.thermo-alternate #bb-swap > .off.below { transform:translateY(60%); transition:none; }
 #mob-app #bb-ticker-scroll { flex:1; overflow:hidden; display:flex; align-items:center; min-width:0; }
 #mob-app #bb-ticker-track { display:flex; align-items:center; white-space:nowrap; will-change:transform; }
 #mob-app .t-item { display:inline-flex; align-items:center; gap:clamp(8px,1vw,14px); padding:0 clamp(18px,2vw,30px); font-family:var(--font-sans); font-size:calc(var(--bar-h) * .34); font-weight:400; color:var(--text); }
@@ -1868,7 +1980,7 @@ body.theme-is #mob-app .wx-is-city { font-family: var(--is-font); }
     <div id="bb-status">
       <span id="bb-time">--:--<span id="bb-ampm"></span></span>
       <span id="bb-sep">·</span>
-      <span id="bb-wx"><span id="bb-wx-icon"></span><span id="bb-wx-temp">--°</span></span>
+      <span id="bb-swap"><span id="bb-wx"><span id="bb-wx-icon"></span><span id="bb-wx-temp">--°</span></span><span id="bb-thermo"></span></span>
     </div>
     <div id="bb-ticker-scroll"><div id="bb-ticker-track"></div></div>
   </div>
@@ -1995,6 +2107,7 @@ let CFG = {
   // weather/haalerts: 0 = automatic (see getModuleDuration())
   mobileDurations: { clock:8, weather:0, agenda:12, metro:10, todo:10, scripture:11, nowplaying:10, haalerts:0 },
   mobileHideErrors: true,
+  barThermostat: 'beside',
 };
 
 // ── Layout ───────────────────────────────────────────────────────
@@ -2630,6 +2743,7 @@ function updateDots() {
   if (key !== _dotsKey) {
     _dotsKey = key;
     dots.innerHTML = visible.map(() => '<div class="mob-dot"></div>').join('');
+    document.getElementById('mob-app').style.setProperty('--dots-w', dots.offsetWidth + 'px');
   }
   [...dots.children].forEach((dot, i) => dot.classList.toggle('current', visible[i] === curIdx));
 }
@@ -3871,6 +3985,23 @@ function closeWxCfg() { document.getElementById('wx-cfg-modal').classList.remove
 
 // ── Weather Rotation ──────────────────────────────────────────────
 let _wxRotInt = null, _wxSlide = 0;
+// Forecast sentences in the desktop weather card are cut to the whole
+// lines that fit above the rotation's progress bar (P3), so a short TV
+// screen ends on a full line instead of half a line running under the bar.
+function _clampSummaries() {
+  document.querySelectorAll('#weather-body .wx-f-slide > .wx-f-summary-text:not(.wx-almanac):not([style])').forEach(el => {
+    el.classList.remove('clamped');
+    el.style.webkitLineClamp = '';
+    const cs = getComputedStyle(el);
+    const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5;
+    const room = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    if (el.scrollHeight <= el.clientHeight + 1) return;
+    el.style.webkitLineClamp = String(Math.max(1, Math.floor(room / lh)));
+    el.classList.add('clamped');
+  });
+}
+window.addEventListener('resize', () => { clearTimeout(_clampSummaries._t); _clampSummaries._t = setTimeout(_clampSummaries, 200); });
+
 function startWxRotation(steps) {
   if (_wxRotInt) clearInterval(_wxRotInt);
   const track = document.querySelector('.wx-f-track');
@@ -3978,7 +4109,7 @@ async function loadNowPlaying() {
         const art = encodeURI(String(track.art || '')).replace(/'/g, '%27');
         const html = `
           <div class="np-container fi">
-            <div class="np-record" style="--art: url('${art}')"></div>
+            <div class="np-record${art ? ' has-art' : ''}" style="--art: url('${art}')"></div>
             <div class="np-info">
               <div class="np-track">${_npEsc(track.title)}</div>
               <div class="np-artist">${_npEsc(track.artist)}</div>
@@ -4442,6 +4573,41 @@ function thermostatBlockHTML() {
   const label = { heating:'Heating', cooling:'Cooling', idle:'Idle', off:'Off', fan:'Fan', drying:'Drying' }[hvacAction] || '';
   return `<div class="wx-thermo" style="color:${clr}">${WX_THERM}<span class="wx-thermo-temp">${Math.round(temp)}°</span>${label?`<span class="wx-thermo-label">${label}</span>`:''}</div>`;
 }
+// The small screen's bottom bar (P21): the indoor temperature next to the
+// outdoor one, or taking turns with it, per the "Thermostat in the bottom
+// bar" option.
+function _thermoColor(hvacAction) {
+  return hvacAction === 'heating' ? '#f87171' : hvacAction === 'cooling' ? '#60a5fa' : 'var(--text-muted)';
+}
+let _barSwapTimer = null;
+function renderBarThermostat() {
+  const status = document.getElementById('bb-status');
+  const el = document.getElementById('bb-thermo');
+  if (!status || !el) return;
+  const mode = _lastThermostat ? (CFG.barThermostat || 'beside') : 'off';
+  status.classList.toggle('thermo-beside', mode === 'beside');
+  status.classList.toggle('thermo-alternate', mode === 'alternate');
+  if (mode !== 'off') {
+    el.innerHTML = `<span style="color:${_thermoColor(_lastThermostat.hvacAction)};display:flex">${WX_THERM}</span><span>${Math.round(_lastThermostat.temp)}°</span>`;
+  }
+  if (mode === 'alternate' && !_barSwapTimer) {
+    document.getElementById('bb-thermo').classList.add('off');
+    _barSwapTimer = setInterval(_swapBarTemps, 6000);
+  } else if (mode !== 'alternate' && _barSwapTimer) {
+    clearInterval(_barSwapTimer); _barSwapTimer = null;
+    document.querySelectorAll('#bb-swap > .off').forEach(n => n.classList.remove('off', 'below'));
+  }
+}
+// The shown one rises and fades out while the other rises in from below.
+function _swapBarTemps() {
+  const showing = document.querySelector('#bb-swap > :not(.off)');
+  const hidden = document.querySelector('#bb-swap > .off');
+  if (!showing || !hidden) return;
+  hidden.classList.add('below');
+  void hidden.offsetWidth;
+  hidden.classList.remove('off', 'below');
+  showing.classList.add('off');
+}
 async function loadThermostat() {
   const entity = (CFG.haThermostatEntity || '').trim();
   if (!entity || !findHass()) return;
@@ -4451,6 +4617,7 @@ async function loadThermostat() {
     if (typeof temp !== 'number') { console.warn('HA thermostat entity has no current_temperature attribute'); return; }
     _lastThermostat = { temp, hvacAction: s.attributes?.hvac_action || '' };
     document.querySelectorAll('.wx-thermo-slot').forEach(el => { el.innerHTML = thermostatBlockHTML(); });
+    renderBarThermostat();
   } catch (e) {
     console.warn('HA thermostat poll failed:', e.message);
   }
@@ -4684,7 +4851,7 @@ function renderWeather(el,d){
         <div class="wx-f-track">${activeHTML.join('')}</div>
         <div class="wx-f-progress"><div class="wx-f-progress-fill"></div></div>
       </div>`;
-      setTimeout(() => startWxRotation(durations), 100);
+      setTimeout(() => { _clampSummaries(); startWxRotation(durations); }, 100);
     }
   } else {
     rotationHTML = fHTML ? `<div class="wx-sec">Week Ahead</div><div class="wx-forecast">${fHTML}</div>` : '';
@@ -4820,7 +4987,7 @@ async function swapCard(container, html, isStale) {
   if (outgoing) {
     outgoing.classList.remove('show');
     outgoing.classList.add('leaving');
-    await sleep(180);
+    await sleep(220); // --dur-fast
     if (isStale && isStale()) return;
   }
   container.innerHTML = html;
@@ -5355,13 +5522,10 @@ function updateMetroDOM(el,preds,names,incidents){
   if(!stnsWrap) {
     stnsWrap = document.createElement('div');
     stnsWrap.id = `${idBase}-stns-wrap`;
-    // Desktop stacks stations top-to-bottom (a narrow grid column); mobile
-    // sits them side-by-side (a wide, short slide with room to spare) —
-    // see .metro-station's #mob-app-scoped divider rules in the CSS.
-    const isMobile = !!el.closest('#mob-app');
-    stnsWrap.style.cssText = isMobile
-      ? 'display:flex; flex-direction:row; flex:1; overflow:hidden; min-height:0;'
-      : 'display:flex; flex-direction:column; gap:clamp(6px,.6vw,12px); flex:1; overflow:hidden; min-height:0;';
+    // Desktop stacks stations top-to-bottom (a narrow grid column); the
+    // small screen sits them side-by-side when it's wider than tall and
+    // stacks them on a phone held upright — see .metro-stns in the CSS.
+    stnsWrap.className = 'metro-stns';
     el.appendChild(stnsWrap);
   }
 
@@ -6274,6 +6438,7 @@ function mergeCfg(d) {
   if (Array.isArray(d.mobileModules)) CFG.mobileModules = [...d.mobileModules];
   if (d.mobileDurations && typeof d.mobileDurations === 'object') CFG.mobileDurations = { ...CFG.mobileDurations, ...d.mobileDurations };
   if (d.mobileHideErrors != null) CFG.mobileHideErrors = !!d.mobileHideErrors;
+  if (d.barThermostat)            CFG.barThermostat = String(d.barThermostat);
 
   if (Array.isArray(d.hiddenWidgets)) HIDDEN_WIDGETS = [...d.hiddenWidgets];
   if (Array.isArray(d.bgImages))      CFG.bgImages = [...d.bgImages];
