@@ -58,6 +58,9 @@ IMAGE_EXTENSIONS: Final = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif")
 # Display
 CONF_TEXT_SCALE = "text_scale"
 CONF_TEXT_SHADOW = "text_shadow"
+# How solid the frosted-glass panels are, 0-100 (30 is the original look).
+CONF_GLASS_OPACITY = "glass_opacity"
+CONF_MOBILE_GLASS_OPACITY = "mobile_glass_opacity"
 CONF_USE_24H = "use_24h"
 CONF_UNITS = "units"
 CONF_THEME = "theme"
@@ -243,6 +246,8 @@ DEFAULT_WX_SLIDE_TIMES: dict[str, int] = {
 DEFAULTS: dict[str, Any] = {
     CONF_TEXT_SCALE: "1",
     CONF_TEXT_SHADOW: True,
+    CONF_GLASS_OPACITY: 30,
+    CONF_MOBILE_GLASS_OPACITY: 30,
     CONF_USE_24H: False,
     CONF_UNITS: "us",
     CONF_THEME: "rundown",

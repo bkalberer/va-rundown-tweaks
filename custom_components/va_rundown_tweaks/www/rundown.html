@@ -180,16 +180,19 @@ body.mode-mobile #wx-cfg-modal { display:none; }
   grid-template-rows: repeat(var(--grows), 1fr);
   gap: var(--ggap);
 }
+/* Glass strength comes from the "Panel glass" options (applyGlass()):
+   --glass-blur and a dark layer, --glass-dark, over the theme's surface.
+   The defaults are the original look. */
 .panel {
   position:relative;
-  background: var(--surface);
+  background: linear-gradient(rgba(6,7,9,var(--glass-dark,0)), rgba(6,7,9,var(--glass-dark,0))), var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   overflow:hidden;
   display:flex;
   flex-direction:column;
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(var(--glass-blur,20px));
+  -webkit-backdrop-filter: blur(var(--glass-blur,20px));
 }
 /* Text-legibility halo — a photo background can land anywhere from
    bright snow to a dark night sky behind any given panel, and no single
@@ -987,9 +990,9 @@ body.admin #add-widget-menu.open { display:block; animation: awm-pop .16s cubic-
 #mob-app .mob-slide {
   width:100%; height:100%; flex-shrink:0; display:flex; flex-direction:column;
   padding:var(--mob-pad-y) var(--mob-pad-x);
-  background: var(--surface);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: linear-gradient(rgba(6,7,9,var(--glass-dark,0)), rgba(6,7,9,var(--glass-dark,0))), var(--surface);
+  backdrop-filter: blur(var(--glass-blur,20px));
+  -webkit-backdrop-filter: blur(var(--glass-blur,20px));
   border: 1px solid var(--border);
   text-shadow: var(--shadow-halo);
 }
@@ -2094,6 +2097,7 @@ let CFG = {
   haThermostatEntity:'',
   textScale: 1,
   textShadowEnabled: true,
+  glassOpacity: 30, mobileGlassOpacity: 30,
   theme: 'rundown',
   wxCityName: '',
   gridCols: 16,
@@ -2936,6 +2940,7 @@ async function boot() {
 
   applyTextScale(CFG.textScale);
   applyTextShadow(CFG.textShadowEnabled);
+  applyGlass();
   applyTheme(CFG.theme);
   applyTickerSource(CFG.tickerPrimarySource);
   applyTodoUndated(CFG.todoShowUndated);
@@ -2991,6 +2996,24 @@ function pickTextScale(scale) {
   applyTextScale(CFG.textScale);
   saveLocalState();
   toast('Text size updated');
+}
+
+// ── Panel glass (Display → Panel glass, full screen / small screen) ──
+// 0-100. Up to 30 (the original look) only the blur grows, from clear
+// glass to the standard 20px frost; past 30 a dark layer builds up to
+// nearly solid at 100. Set on :root for the grid and on #mob-app for the
+// small screen cards, so the two are independent.
+function _glassVars(level) {
+  const g = Math.max(0, Math.min(100, Number(level)));
+  if (!Number.isFinite(g)) return { blur: '20px', dark: '0' };
+  return g <= 30
+    ? { blur: `${(20 * g / 30).toFixed(1)}px`, dark: '0' }
+    : { blur: '20px', dark: ((g - 30) / 70 * 0.85).toFixed(3) };
+}
+function applyGlass() {
+  const set = (el, level) => { if (!el) return; const v = _glassVars(level); el.style.setProperty('--glass-blur', v.blur); el.style.setProperty('--glass-dark', v.dark); };
+  set(document.documentElement, CFG.glassOpacity);
+  set(document.getElementById('mob-app'), CFG.mobileGlassOpacity);
 }
 
 // ── Text shadow halo (readability backstop over photos) ──────────────
@@ -6474,6 +6497,8 @@ function mergeCfg(d) {
   if (d.configHash != null)        CFG.configHash = d.configHash;
   if (d.textScale != null)         CFG.textScale = Number(d.textScale) || 1;
   if (d.textShadowEnabled != null) CFG.textShadowEnabled = !!d.textShadowEnabled;
+  if (d.glassOpacity != null)       CFG.glassOpacity = Number(d.glassOpacity);
+  if (d.mobileGlassOpacity != null) CFG.mobileGlassOpacity = Number(d.mobileGlassOpacity);
   if (d.theme != null)             CFG.theme = d.theme;
   if (d.wxCityName != null)        CFG.wxCityName = d.wxCityName;
   // The module list is chosen in the integration options, so take it as-is.

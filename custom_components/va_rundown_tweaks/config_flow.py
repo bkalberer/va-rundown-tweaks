@@ -71,6 +71,8 @@ from .const import (
     CONF_SIDEBAR_POSITION,
     CONF_TEXT_SCALE,
     CONF_TEXT_SHADOW,
+    CONF_GLASS_OPACITY,
+    CONF_MOBILE_GLASS_OPACITY,
     CONF_THERMOSTAT_ENTITY,
     CONF_TICKER_CUSTOM_LABEL,
     CONF_TICKER_CUSTOM_URL,
@@ -404,6 +406,12 @@ class RundownOptionsFlow(OptionsFlow):
                 vol.Required(CONF_THEME, default=o[CONF_THEME]): _select(THEMES, "theme"),
                 vol.Required(CONF_TEXT_SCALE, default=str(o[CONF_TEXT_SCALE])): _select(TEXT_SCALES, "text_scale"),
                 vol.Required(CONF_TEXT_SHADOW, default=o[CONF_TEXT_SHADOW]): sel.BooleanSelector(),
+                vol.Required(CONF_GLASS_OPACITY, default=o[CONF_GLASS_OPACITY]): _number(
+                    0, 100, step=5, unit="%", slider=True
+                ),
+                vol.Required(CONF_MOBILE_GLASS_OPACITY, default=o[CONF_MOBILE_GLASS_OPACITY]): _number(
+                    0, 100, step=5, unit="%", slider=True
+                ),
                 vol.Required(CONF_USE_24H, default=o[CONF_USE_24H]): sel.BooleanSelector(),
                 vol.Required(CONF_UNITS, default=o[CONF_UNITS]): _select(UNITS, "units"),
                 vol.Required(CONF_MOBILE_BREAKPOINT, default=o[CONF_MOBILE_BREAKPOINT]): _number(300, 1600, unit="px"),
@@ -414,6 +422,8 @@ class RundownOptionsFlow(OptionsFlow):
         def apply(data: dict[str, Any]) -> None:
             o.update(data)
             o[CONF_MOBILE_BREAKPOINT] = int(data[CONF_MOBILE_BREAKPOINT])
+            o[CONF_GLASS_OPACITY] = int(data[CONF_GLASS_OPACITY])
+            o[CONF_MOBILE_GLASS_OPACITY] = int(data[CONF_MOBILE_GLASS_OPACITY])
 
         return await self._async_form("display", schema, user_input, apply)
 

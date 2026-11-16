@@ -58,6 +58,8 @@ from .const import (
     CONF_NOWPLAYING_SOURCE,
     CONF_TEXT_SCALE,
     CONF_TEXT_SHADOW,
+    CONF_GLASS_OPACITY,
+    CONF_MOBILE_GLASS_OPACITY,
     CONF_THERMOSTAT_ENTITY,
     CONF_TICKER_CUSTOM_LABEL,
     CONF_TICKER_CUSTOM_URL,
@@ -315,6 +317,8 @@ def build_page_config(
         # Display
         "textScale": float(o[CONF_TEXT_SCALE]),
         "textShadowEnabled": bool(o[CONF_TEXT_SHADOW]),
+        "glassOpacity": max(0, min(100, int(o[CONF_GLASS_OPACITY]))),
+        "mobileGlassOpacity": max(0, min(100, int(o[CONF_MOBILE_GLASS_OPACITY]))),
         "use24h": bool(o[CONF_USE_24H]),
         "units": o[CONF_UNITS],
         "mobileBreakpoint": int(o[CONF_MOBILE_BREAKPOINT]),

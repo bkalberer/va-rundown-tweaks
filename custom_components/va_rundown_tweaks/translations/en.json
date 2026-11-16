@@ -91,6 +91,8 @@
           "theme": "Theme",
           "text_scale": "Text size",
           "text_shadow": "Text shadow",
+          "glass_opacity": "Panel glass, full screen",
+          "mobile_glass_opacity": "Panel glass, small screen",
           "use_24h": "24-hour clock",
           "units": "Units",
           "mobile_breakpoint": "Small screen layout at or below this height",
@@ -99,6 +101,8 @@
         "data_description": {
           "theme": "Royal Caribbean styles Rundown like a cruise ship's info channel: sky-blue frame, stat cards with a wind compass, and a sunset band over the ticker. IntelliStar styles it like a local-forecast broadcast, with the weather shown as a cycling Now / Today / Tonight / Beyond forecast.",
           "text_shadow": "Dark halo behind text so it stays readable over bright photos.",
+          "glass_opacity": "How solid the frosted panels are. 0% is clear glass with no blur, 30% is the standard look, 100% is nearly solid dark.",
+          "mobile_glass_opacity": "Same, for the rotating small screen cards.",
           "mobile_breakpoint": "Screens this short or shorter (e.g. 960×480 View Assist tablets) get the rotating small screen layout. Choose its sections under Content.",
           "load_fonts": "Also adds the font stylesheet as a dashboard resource for the View Assist clock view."
         }
