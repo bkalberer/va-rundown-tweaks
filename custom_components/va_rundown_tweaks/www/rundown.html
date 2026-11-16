@@ -1121,10 +1121,11 @@ body.admin #add-widget-menu.open { display:block; animation: awm-pop .16s cubic-
   #mob-app .mw-top { grid-column:1; grid-row:1; }
   #mob-app .mw-side { max-width:19em; }
   #mob-app .mw-hourly { grid-column:2; grid-row:1; min-height:0; align-self:stretch; gap:clamp(4px,.6vw,8px); }
-  #mob-app .mw-hourly .h-cell { padding:clamp(3px,.8vh,8px) 2px; gap:1px; }
+  #mob-app .mw-hourly .h-cell { padding:clamp(6px,1.8vh,14px) 2px; gap:2px; }
   #mob-app .mw-subrotate { grid-column:1 / -1; grid-row:2; }
-  #mob-app { --t-wx-hero: calc(clamp(2.1rem, 5.2vh, 3.2rem) * var(--text-scale)); }
-  #mob-app .mw-sum { font-size:var(--t-base); }
+  #mob-app { --t-wx-hero: calc(clamp(2.4rem, 7vh, 3.6rem) * var(--text-scale)); }
+  #mob-app .mw-sum { font-size:var(--t-lg); }
+  #mob-app .mc-weather { row-gap:clamp(10px,2.4vh,18px); }
   #mob-app .wx-hl { font-size:var(--t-sm); }
   #mob-app .mw-meta { font-size:var(--t-xs); line-height:1.4; }
 }
