@@ -412,8 +412,11 @@ def _microsoft_todo(o: Mapping[str, Any]) -> dict[str, str]:
 def config_hash(cfg: Mapping[str, Any]) -> str:
     """Short stable hash the page polls to notice option changes."""
     # The Microsoft refresh token rotates on its own; that is not a change
-    # every screen needs to reload for.
-    payload = {k: v for k, v in cfg.items() if k not in ("configHash", "isAdmin", "todoRefreshToken")}
+    # every screen needs to reload for. Nor is a photo added to the folder or
+    # album: screens pick up the new list without reloading.
+    payload = {
+        k: v for k, v in cfg.items() if k not in ("configHash", "isAdmin", "todoRefreshToken", "bgImages")
+    }
     return hashlib.sha1(
         json.dumps(payload, sort_keys=True, default=str).encode()
     ).hexdigest()[:12]

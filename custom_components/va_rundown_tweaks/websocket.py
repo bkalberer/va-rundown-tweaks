@@ -25,6 +25,8 @@ from homeassistant.util import dt as dt_util
 from .const import (
     BUILTIN_FEEDS,
     CONF_BG_FOLDER,
+    CONF_BG_IMMICH_ALBUM,
+    CONF_BG_SOURCE,
     CONF_ESV_KEY,
     CONF_LASTFM_KEY,
     CONF_LASTFM_USER,
@@ -47,6 +49,7 @@ from .const import (
     WS_WMATA,
 )
 from .http import list_photos, resolve_photo_folder
+from .immich import album_photo_urls
 from .rundown_config import (
     build_page_config,
     fetch_url_for_source,
@@ -98,7 +101,11 @@ async def async_page_config(
         folder = resolve_photo_folder(hass, entry.options.get(CONF_BG_FOLDER))
         return photo_urls(entry.options, list_photos(folder))
 
-    photos = await hass.async_add_executor_job(_photos)
+    if entry.options.get(CONF_BG_SOURCE) == "immich":
+        album = entry.options.get(CONF_BG_IMMICH_ALBUM) or ""
+        photos = await album_photo_urls(hass, album) if album else []
+    else:
+        photos = await hass.async_add_executor_job(_photos)
     return build_page_config(
         entry.options,
         photos=photos,

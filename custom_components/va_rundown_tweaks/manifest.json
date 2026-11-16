@@ -1,7 +1,7 @@
 {
   "domain": "va_rundown_tweaks",
   "name": "View Assist Rundown Tweaks",
-  "after_dependencies": ["view_assist"],
+  "after_dependencies": ["view_assist", "media_source"],
   "codeowners": [],
   "config_flow": true,
   "dependencies": ["frontend", "http", "lovelace", "panel_custom", "websocket_api"],

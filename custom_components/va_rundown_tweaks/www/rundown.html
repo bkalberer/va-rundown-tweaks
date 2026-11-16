@@ -901,7 +901,8 @@ body.admin #add-widget-menu.open { display:block; animation: awm-pop .16s cubic-
 .sotd-ref::before { content:'— '; letter-spacing:0; }
 /* Same reading size as the forecast summary (P11); a short passage sits
    in the middle of the panel instead of hugging the top. */
-.sotd-text { font-family:var(--font-sans); font-size:var(--t-reading); color:var(--text); line-height:1.6; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:8; order:1; }
+.sotd-text { font-family:var(--font-sans); font-size:var(--t-reading); color:var(--text); line-height:1.6; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; order:1; flex:0 0 auto; }
+.sotd-text.sotd-small { font-size:var(--t-body); line-height:1.5; }
 
 #todo-body { flex:1; display:flex; flex-direction:column; min-height:0; overflow:hidden; gap:0; position: relative; }
 #todo-scroll-track { width: calc(100% - 6px); /* Make space for scrollbar */ }
@@ -2545,6 +2546,7 @@ async function checkConfigChanged() {
   try {
     const fresh = await haWS({ type: 'va_rundown_tweaks/config' });
     _notLoadedSince = 0;
+    _updatePhotos(fresh.bgImages);
     if (!_cfgHash || fresh.configHash === _cfgHash) return;
     // A layout this screen just saved changes the hash too.
     if (Date.now() - _selfSaveAt < 10000) { _cfgHash = fresh.configHash; return; }
@@ -3483,7 +3485,30 @@ async function loadScripture() {
 }
 function renderScripture(el, ref, text) {
   el.innerHTML = `<div class="sotd-ref fi">${ref}</div><div class="sotd-text fi">${text}</div>`;
+  _fitScripture();
 }
+// A long passage in a short full-screen panel (a 720p TV) used to overflow
+// both ends of the centred group, so it looked off-centre and was cut
+// mid-line. Step the text down to body size if that's what it takes, then
+// clamp it to the whole lines that fit above the reference.
+function _fitScripture() {
+  const body = document.getElementById('scripture-body');
+  const txt = body?.querySelector('.sotd-text');
+  if (!txt) return;
+  txt.classList.remove('sotd-small');
+  txt.style.webkitLineClamp = '';
+  const ref = body.querySelector('.sotd-ref');
+  const cs = getComputedStyle(body);
+  const room = body.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)
+    - (ref ? ref.offsetHeight + parseFloat(cs.rowGap || 0) : 0);
+  const lines = () => { const lh = parseFloat(getComputedStyle(txt).lineHeight); return { lh, need: Math.round(txt.scrollHeight / lh) }; };
+  let { lh, need } = lines();
+  if (need * lh <= room) return;
+  txt.classList.add('sotd-small');
+  ({ lh, need } = lines());
+  if (need * lh > room) txt.style.webkitLineClamp = String(Math.max(1, Math.floor(room / lh)));
+}
+window.addEventListener('resize', () => { clearTimeout(_fitScripture._t); _fitScripture._t = setTimeout(_fitScripture, 200); });
 
 // ── Microsoft To Do ────────────────────────────────────────────────
 let _todoAccessToken = null, _todoTokenExpiry = 0;
@@ -3899,6 +3924,22 @@ setInterval(tickClock,1000); tickClock();
 
 // ── Background ────────────────────────────────────────────────────
 let bgIdx=0, bgTimer=null, activeSlide=null;
+// New photos in the folder or Immich album join the slideshow in place,
+// without reloading the page (the photo list isn't part of configHash).
+let _bgListKey = null;
+function _updatePhotos(list) {
+  if (!Array.isArray(list)) return;
+  const key = JSON.stringify(list);
+  if (_bgListKey === null) { _bgListKey = key; return; }
+  if (key === _bgListKey) return;
+  _bgListKey = key;
+  const wasEmpty = !CFG.bgImages.length;
+  CFG.bgImages = [...list];
+  if (wasEmpty || !CFG.bgImages.length) { initBg(); return; }
+  if (CFG.bgShuffle) { for (let i = CFG.bgImages.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [CFG.bgImages[i], CFG.bgImages[j]] = [CFG.bgImages[j], CFG.bgImages[i]]; } }
+  if (bgIdx >= CFG.bgImages.length) bgIdx = 0;
+  if (!bgTimer && CFG.bgImages.length > 1) bgTimer = setInterval(() => { bgIdx = (bgIdx + 1) % CFG.bgImages.length; showSlide(bgIdx); }, CFG.bgInterval * 1000);
+}
 function initBg(){
   const stage=document.getElementById('bg-stage');
   [...stage.querySelectorAll('.bg-slide')].forEach(s=>s.remove());
@@ -3913,9 +3954,9 @@ async function showSlide(idx){
   const stage=document.getElementById('bg-stage');
   let url = CFG.bgImages[idx];
   if(!url) return;
-  // Folder photos come from an authenticated Home Assistant view; a CSS
+  // Folder and Immich photos come from authenticated Home Assistant views; a CSS
   // background request cannot carry an Authorization header, so sign it.
-  if (url.startsWith('/api/va_rundown_tweaks/photo/')) {
+  if (url.startsWith('/api/va_rundown_tweaks/photo/') || url.startsWith('/immich/')) {
     try { url = (await haWS({ type: 'auth/sign_path', path: url, expires: 600 })).path; }
     catch (err) { console.warn('Could not sign photo URL:', err); return; }
   }

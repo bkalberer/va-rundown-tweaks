@@ -49,6 +49,8 @@
       "weather_entity_required": "Choose a weather entity, or switch the source to Pirate Weather.",
       "weather_key_required": "Enter a Pirate Weather API key, or switch the source to a weather entity.",
       "folder_not_found": "Folder not found inside your config folder.",
+      "immich_not_found": "No Immich albums found. Add the Immich integration in Home Assistant first.",
+      "immich_album_required": "Choose an album.",
       "invalid_url": "Enter a full http(s):// or webcal:// URL.",
       "custom_feed_required": "Enter the RSS feed URL for the custom source.",
       "ms_client_id_required": "Microsoft To Do needs an Azure app Client ID.",
@@ -104,12 +106,16 @@
       "background": {
         "title": "Background photos",
         "data": {
+          "bg_source": "Photos from",
+          "bg_immich_album": "Immich album",
           "bg_folder": "Photo folder",
           "bg_images": "Specific images (optional)",
           "bg_shuffle": "Shuffle",
           "bg_interval": "Seconds per photo"
         },
         "data_description": {
+          "bg_source": "Immich uses Home Assistant's Immich integration, so add that first. The album list appears here once it is set up.",
+          "bg_immich_album": "New photos in the album show up within about 15 minutes. Videos are skipped.",
           "bg_folder": "Folder inside your config directory, e.g. rundown_photos. Photos are only served to signed-in users.",
           "bg_images": "One per line: file names from the folder (in this order) or full image URLs. Leave empty to use every image in the folder."
         }
@@ -529,6 +535,12 @@
     }
   },
   "selector": {
+    "bg_source": {
+      "options": {
+        "folder": "A folder in the config directory",
+        "immich": "An Immich album"
+      }
+    },
     "bar_thermostat": {
       "options": {
         "beside": "Next to the outdoor temperature",

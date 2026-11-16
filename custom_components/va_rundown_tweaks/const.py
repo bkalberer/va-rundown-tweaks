@@ -67,6 +67,8 @@ CONF_LOAD_FONTS = "load_fonts"
 # Background
 CONF_BG_FOLDER = "bg_folder"
 CONF_BG_IMAGES = "bg_images"
+CONF_BG_SOURCE = "bg_source"
+CONF_BG_IMMICH_ALBUM = "bg_immich_album"
 CONF_BG_SHUFFLE = "bg_shuffle"
 CONF_BG_INTERVAL = "bg_interval"
 
@@ -164,6 +166,9 @@ SIDEBAR_MODES = ["off", "clock_view", "all_views"]
 SIDEBAR_POSITIONS = ["right", "left"]
 CLOCK_BACKGROUNDS = ["view_assist", "sky"]
 NOWPLAYING_SOURCES = ["lastfm", "music_assistant"]
+# Where background photos come from: a folder in the config directory, or an
+# album through Home Assistant's Immich integration.
+BG_SOURCES = ["folder", "immich"]
 # Thermostat in the small-screen bottom bar: next to the outdoor temperature,
 # taking turns with it, or not shown.
 BAR_THERMOSTAT_MODES = ["beside", "alternate", "off"]
@@ -244,6 +249,8 @@ DEFAULTS: dict[str, Any] = {
     CONF_MOBILE_BREAKPOINT: 600,
     CONF_LOAD_FONTS: True,
     CONF_BG_FOLDER: "",
+    CONF_BG_SOURCE: "folder",
+    CONF_BG_IMMICH_ALBUM: "",
     CONF_BG_IMAGES: "",
     CONF_BG_SHUFFLE: False,
     CONF_BG_INTERVAL: 22,

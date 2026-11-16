@@ -20,6 +20,9 @@ from .const import (
     CLOCK_BACKGROUNDS,
     CONF_BG_FOLDER,
     CONF_BG_IMAGES,
+    CONF_BG_IMMICH_ALBUM,
+    CONF_BG_SOURCE,
+    BG_SOURCES,
     CONF_BG_INTERVAL,
     CONF_BG_SHUFFLE,
     CONF_BROADCAST_SECONDS,
@@ -112,6 +115,7 @@ from .const import (
     WX_SLIDES,
 )
 from .http import list_photos, resolve_photo_folder
+from .immich import list_albums
 from .pairing import DATA_PAIRING, PAIR_PANEL_PATH
 from .rundown_config import (
     is_http_url,
@@ -417,8 +421,20 @@ class RundownOptionsFlow(OptionsFlow):
     async def async_step_background(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Photo slideshow."""
         o = self._o
+        albums = await list_albums(self.hass)
+        fields: dict[Any, Any] = {
+            vol.Required(CONF_BG_SOURCE, default=o[CONF_BG_SOURCE]): _select(BG_SOURCES, "bg_source"),
+        }
+        if albums:
+            fields[_optional(CONF_BG_IMMICH_ALBUM, o)] = sel.SelectSelector(
+                sel.SelectSelectorConfig(
+                    options=[sel.SelectOptionDict(value=value, label=label) for value, label in albums],
+                    mode=sel.SelectSelectorMode.DROPDOWN,
+                )
+            )
         schema = vol.Schema(
             {
+                **fields,
                 _optional(CONF_BG_FOLDER, o): _text(),
                 _optional(CONF_BG_IMAGES, o): _text(multiline=True),
                 vol.Required(CONF_BG_SHUFFLE, default=o[CONF_BG_SHUFFLE]): sel.BooleanSelector(),
@@ -427,6 +443,11 @@ class RundownOptionsFlow(OptionsFlow):
         )
 
         async def validate(data: dict[str, Any]) -> dict[str, str]:
+            if data[CONF_BG_SOURCE] == "immich":
+                if not albums:
+                    return {CONF_BG_SOURCE: "immich_not_found"}
+                if not data.get(CONF_BG_IMMICH_ALBUM):
+                    return {CONF_BG_IMMICH_ALBUM: "immich_album_required"}
             folder = (data.get(CONF_BG_FOLDER) or "").strip().strip("/")
             if folder and not await self.hass.async_add_executor_job(
                 _folder_ok, self.hass.config.config_dir, folder
@@ -435,6 +456,8 @@ class RundownOptionsFlow(OptionsFlow):
             return {}
 
         def apply(data: dict[str, Any]) -> None:
+            o[CONF_BG_SOURCE] = data[CONF_BG_SOURCE]
+            o[CONF_BG_IMMICH_ALBUM] = data.get(CONF_BG_IMMICH_ALBUM) or ""
             o[CONF_BG_FOLDER] = (data.get(CONF_BG_FOLDER) or "").strip().strip("/")
             o[CONF_BG_IMAGES] = data.get(CONF_BG_IMAGES) or ""
             o[CONF_BG_SHUFFLE] = data[CONF_BG_SHUFFLE]
