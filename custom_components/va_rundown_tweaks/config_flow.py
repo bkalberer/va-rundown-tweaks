@@ -32,6 +32,8 @@ from .const import (
     CONF_DOOR_ENTITY,
     CONF_BACK_DOOR_ENTITY,
     CONF_BACK_DOOR_OPERATOR_ENTITY,
+    CONF_BACK_DOOR_CAMERA_ENTITY,
+    CONF_DOOR_CAMERA_ENTITY,
     CONF_DOORBELL_ENTITY,
     CONF_DOOR_OPERATOR_ENTITY,
     CONF_ESV_KEY,
@@ -692,8 +694,10 @@ class RundownOptionsFlow(OptionsFlow):
             {
                 _optional(CONF_DOOR_ENTITY, o): _entity(["binary_sensor", "cover"]),
                 _optional(CONF_DOOR_OPERATOR_ENTITY, o): _entity(),
+                _optional(CONF_DOOR_CAMERA_ENTITY, o): _entity("camera"),
                 _optional(CONF_BACK_DOOR_ENTITY, o): _entity(["binary_sensor", "cover"]),
                 _optional(CONF_BACK_DOOR_OPERATOR_ENTITY, o): _entity(),
+                _optional(CONF_BACK_DOOR_CAMERA_ENTITY, o): _entity("camera"),
                 _optional(CONF_DOORBELL_ENTITY, o): _entity("binary_sensor"),
                 vol.Required(CONF_BROADCAST_SECONDS, default=o[CONF_BROADCAST_SECONDS]): _number(5, 120, unit="s"),
                 _optional(CONF_THERMOSTAT_ENTITY, o): _entity("climate"),
@@ -706,6 +710,8 @@ class RundownOptionsFlow(OptionsFlow):
                 CONF_DOOR_OPERATOR_ENTITY,
                 CONF_BACK_DOOR_ENTITY,
                 CONF_BACK_DOOR_OPERATOR_ENTITY,
+                CONF_DOOR_CAMERA_ENTITY,
+                CONF_BACK_DOOR_CAMERA_ENTITY,
                 CONF_DOORBELL_ENTITY,
                 CONF_THERMOSTAT_ENTITY,
             ):

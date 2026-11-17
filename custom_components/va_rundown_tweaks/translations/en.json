@@ -257,6 +257,8 @@
           "door_operator_entity": "Front door who-opened-it entity",
           "back_door_entity": "Back door sensor",
           "back_door_operator_entity": "Back door who-opened-it entity",
+          "door_camera_entity": "Front door camera",
+          "back_door_camera_entity": "Back door camera",
           "doorbell_entity": "Doorbell visitor sensor",
           "broadcast_seconds": "Show each announcement for",
           "thermostat_entity": "Thermostat"
@@ -264,6 +266,8 @@
         "data_description": {
           "door_entity": "Shows a warning while this is on/open.",
           "back_door_entity": "Shows a warning while this is on/open, the same as the front door.",
+          "door_camera_entity": "Optional. A live feed shown inside the front door warning; tap it to open the camera.",
+          "back_door_camera_entity": "Optional. A live feed shown inside the back door warning; tap it to open the camera.",
           "doorbell_entity": "Shows a doorbell alert for 15 seconds each time this turns from off to on.",
           "thermostat_entity": "Current temperature shown under the weather gauge and on the View Assist clock view."
         }

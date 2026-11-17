@@ -27,6 +27,8 @@ from .const import (
     CONF_DOOR_OPERATOR_ENTITY,
     CONF_BACK_DOOR_ENTITY,
     CONF_BACK_DOOR_OPERATOR_ENTITY,
+    CONF_BACK_DOOR_CAMERA_ENTITY,
+    CONF_DOOR_CAMERA_ENTITY,
     CONF_DOORBELL_ENTITY,
     CONF_ESV_KEY,
     CONF_GRAPH_TOKEN,
@@ -375,6 +377,8 @@ def build_page_config(
         "haFrontDoorOperatorEntity": o[CONF_DOOR_OPERATOR_ENTITY],
         "haBackDoorEntity": o[CONF_BACK_DOOR_ENTITY],
         "haBackDoorOperatorEntity": o[CONF_BACK_DOOR_OPERATOR_ENTITY],
+        "haFrontDoorCameraEntity": o[CONF_DOOR_CAMERA_ENTITY],
+        "haBackDoorCameraEntity": o[CONF_BACK_DOOR_CAMERA_ENTITY],
         "haDoorbellEntity": o[CONF_DOORBELL_ENTITY],
         "broadcastSeconds": int(o[CONF_BROADCAST_SECONDS]),
         "haThermostatEntity": o[CONF_THERMOSTAT_ENTITY],
@@ -520,6 +524,8 @@ def legacy_from_options(
         "haFrontDoorOperatorEntity": o[CONF_DOOR_OPERATOR_ENTITY],
         "haBackDoorEntity": o[CONF_BACK_DOOR_ENTITY],
         "haBackDoorOperatorEntity": o[CONF_BACK_DOOR_OPERATOR_ENTITY],
+        "haFrontDoorCameraEntity": o[CONF_DOOR_CAMERA_ENTITY],
+        "haBackDoorCameraEntity": o[CONF_BACK_DOOR_CAMERA_ENTITY],
         "haDoorbellEntity": o[CONF_DOORBELL_ENTITY],
         "haThermostatEntity": o[CONF_THERMOSTAT_ENTITY],
         "textScale": float(o[CONF_TEXT_SCALE]),
@@ -623,6 +629,8 @@ def options_from_legacy(data: Mapping[str, Any], legacy_base: str = "www/rundown
     put(CONF_DOOR_OPERATOR_ENTITY, "haFrontDoorOperatorEntity", str)
     put(CONF_BACK_DOOR_ENTITY, "haBackDoorEntity", str)
     put(CONF_BACK_DOOR_OPERATOR_ENTITY, "haBackDoorOperatorEntity", str)
+    put(CONF_DOOR_CAMERA_ENTITY, "haFrontDoorCameraEntity", str)
+    put(CONF_BACK_DOOR_CAMERA_ENTITY, "haBackDoorCameraEntity", str)
     put(CONF_DOORBELL_ENTITY, "haDoorbellEntity", str)
     put(CONF_THERMOSTAT_ENTITY, "haThermostatEntity", str)
 

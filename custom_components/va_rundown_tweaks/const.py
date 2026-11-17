@@ -130,6 +130,8 @@ CONF_DOOR_ENTITY = "door_entity"
 CONF_DOOR_OPERATOR_ENTITY = "door_operator_entity"
 CONF_BACK_DOOR_ENTITY = "back_door_entity"
 CONF_BACK_DOOR_OPERATOR_ENTITY = "back_door_operator_entity"
+CONF_DOOR_CAMERA_ENTITY = "door_camera_entity"
+CONF_BACK_DOOR_CAMERA_ENTITY = "back_door_camera_entity"
 CONF_DOORBELL_ENTITY = "doorbell_entity"
 CONF_BROADCAST_SECONDS = "broadcast_seconds"
 CONF_THERMOSTAT_ENTITY = "thermostat_entity"
@@ -297,6 +299,8 @@ DEFAULTS: dict[str, Any] = {
     CONF_DOOR_OPERATOR_ENTITY: "",
     CONF_BACK_DOOR_ENTITY: "",
     CONF_BACK_DOOR_OPERATOR_ENTITY: "",
+    CONF_DOOR_CAMERA_ENTITY: "",
+    CONF_BACK_DOOR_CAMERA_ENTITY: "",
     CONF_DOORBELL_ENTITY: "",
     CONF_BROADCAST_SECONDS: 15,
     CONF_THERMOSTAT_ENTITY: "",

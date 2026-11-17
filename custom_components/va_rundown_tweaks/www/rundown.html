@@ -617,6 +617,14 @@ body.mode-mobile #wx-cfg-modal { display:none; }
 .ha-alert-title { font-family:var(--font-sans); font-weight:700; font-size:var(--t-title); color:var(--text); text-transform:uppercase; letter-spacing:.05em; }
 .ha-alert-sub { font-family:var(--font-sans); font-size:var(--t-xs); color:var(--text-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .ha-alert-msg { font-family:var(--font-sans); font-size:var(--t-xs); color:var(--text); line-height:1.35; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+/* A door's camera, live inside its warning: beside the text on desktop,
+   under it on the small screen (#mob-app rules below). */
+.ha-alert--cam { flex-direction:row; align-items:center; }
+.ha-alert--cam .ha-alert-row { flex:1; }
+.ha-alert--cam .ha-alert-ic { margin:0 clamp(4px,.6vw,10px); }
+.ha-alert-cams { flex-shrink:0; align-self:stretch; display:flex; align-items:center; gap:6px; max-width:45%; min-height:0; }
+.ha-alert-cam { height:100%; aspect-ratio:auto 16/9; min-width:0; object-fit:cover; border-radius:3px; display:block; }
+.ha-alert-cam.tappable { cursor:pointer; -webkit-tap-highlight-color:transparent; }
 .ha-alert-progress { flex-shrink:0; height:2px; border-radius:1px; background:rgba(255,255,255,.1); overflow:hidden; }
 .ha-alert-progress-fill { height:100%; width:100%; background:var(--good); transform-origin:left center; transform:scaleX(1); }
 .wx-svg { width:1em; height:1em; fill:none; stroke:none; vertical-align: -0.125em; overflow: visible; }
@@ -1505,6 +1513,10 @@ body.theme-is #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:none
 #mob-app .ha-alert-title { font-size:var(--t-lg); }
 #mob-app .ha-alert-sub { font-size:var(--t-base); white-space:normal; }
 #mob-app .ha-alert-msg { font-size:var(--t-xl); -webkit-line-clamp:4; }
+#mob-app .ha-alert--cam { flex-direction:column; align-items:stretch; }
+#mob-app .ha-alert--cam .ha-alert-row { flex:0 0 auto; }
+#mob-app .ha-alert-cams { flex:1 1 0; max-width:none; justify-content:center; }
+#mob-app .ha-alert-cam { width:auto; height:auto; max-width:100%; max-height:100%; aspect-ratio:auto; }
 #mob-app .ha-alert-progress { height:4px; margin-top:4px; background:#33383e; }
 
 /* ── Empty / loading states shared across modules ───────────────────── */
@@ -2126,6 +2138,7 @@ let CFG = {
   nowPlayingSource:'lastfm', nowPlayingEntities:[],
   haFrontDoorEntity:'', haFrontDoorOperatorEntity:'',
   haBackDoorEntity:'', haBackDoorOperatorEntity:'',
+  haFrontDoorCameraEntity:'', haBackDoorCameraEntity:'',
   haDoorbellEntity:'',
   haThermostatEntity:'',
   textScale: 1,
@@ -4258,13 +4271,13 @@ const HA_ALERT_ARCS_SVG = RundownAlertIcons.ARCS;
 const DOORBELL_SECONDS = 15;
 
 const HA_DOORS = [
-  { key: 'front', label: 'Front', entity: 'haFrontDoorEntity', operator: 'haFrontDoorOperatorEntity' },
-  { key: 'back',  label: 'Back',  entity: 'haBackDoorEntity',  operator: 'haBackDoorOperatorEntity' },
+  { key: 'front', label: 'Front', entity: 'haFrontDoorEntity', operator: 'haFrontDoorOperatorEntity', camera: 'haFrontDoorCameraEntity' },
+  { key: 'back',  label: 'Back',  entity: 'haBackDoorEntity',  operator: 'haBackDoorOperatorEntity',  camera: 'haBackDoorCameraEntity' },
 ];
 const _haDoorAlerts = {};      // { front?: { operator }, back?: { operator } }
 let _haBroadcastAlert = null;  // { text } | null
 let _haDoorbellAlert = null;   // { endsAt } | null
-let _haAlertActive = null;     // derived: { type:'door', doors:[{ label, operator }] } | { type:'broadcast', text } | { type:'doorbell' } | null
+let _haAlertActive = null;     // derived: { type:'door', doors:[{ label, operator, camera }] } | { type:'broadcast', text } | { type:'doorbell' } | null
 let _haBroadcastTimer = null;
 let _haDoorbellTimer = null;
 
@@ -4298,14 +4311,16 @@ function renderHaAlerts() {
     const title = both ? 'Front & Back Doors Open' : `${doors[0].label} Door Open`;
     const sub = doors.filter(d => d.operator)
       .map(d => both ? `${d.label} opened by ${d.operator}` : `Opened by ${d.operator}`).join(' · ');
-    html = `<div class="ha-alert ha-alert--door fi">
+    const cams = [...new Set(doors.map(d => d.camera).filter(Boolean))];
+    html = `<div class="ha-alert ha-alert--door${cams.length ? ' ha-alert--cam' : ''} fi">
       <div class="ha-alert-row">
         <div class="ha-alert-ic">${HA_ALERT_ARCS_SVG}${HA_ALERT_DOOR_IC}</div>
         <div class="ha-alert-body">
           <div class="ha-alert-title">${title}</div>
-          ${sub ? `<div class="ha-alert-sub">${sub}</div>` : ''}
+          ${sub ? `<div class="ha-alert-sub">${_haEsc(sub)}</div>` : ''}
         </div>
       </div>
+      ${cams.length ? `<div class="ha-alert-cams">${cams.map(c => `<img class="ha-alert-cam" data-cam="${_haEsc(c)}" alt="">`).join('')}</div>` : ''}
     </div>`;
   } else if (_haAlertActive?.type === 'doorbell') {
     html = `<div class="ha-alert ha-alert--doorbell fi">
@@ -4332,6 +4347,7 @@ function renderHaAlerts() {
     </div>`;
   }
   targets.forEach(el => el.innerHTML = html);
+  _startAlertCams();
 
   // Same "reset width, force reflow, then transition to 0" trick used by
   // #mob-progress-fill — starts the fill full and counts it down to empty
@@ -4369,10 +4385,73 @@ function _updateAlertsVisibility() {
   }
 }
 
+// ── Door cameras ──
+// A door with a camera set shows it live in its warning. The feed is the
+// camera's MJPEG stream, authorised by the access token Home Assistant puts
+// in the camera's state (so a paired TV's DisplayHass can show it too); if
+// that fails it falls back to a snapshot every CAM_SNAPSHOT_MS. Only the
+// layout on screen streams: the other one's copy of the card stays blank.
+const CAM_SNAPSHOT_MS = 1500;
+
+function _haCamUrl(entity, snapshot) {
+  let token = '';
+  try { token = HA().states[entity]?.attributes?.access_token || ''; } catch (e) {}
+  if (!token) return '';
+  const base = `/api/${snapshot ? 'camera_proxy' : 'camera_proxy_stream'}/${encodeURIComponent(entity)}?token=${encodeURIComponent(token)}`;
+  return snapshot ? `${base}&t=${Date.now()}` : base;
+}
+
+function _startAlertCams() {
+  const live = document.getElementById(document.body.classList.contains('mode-mobile') ? 'mob-haalerts-body' : 'haalerts-body');
+  if (!live) return;
+  const canOpen = !!_moreInfoHost();
+  live.querySelectorAll('img.ha-alert-cam').forEach(img => {
+    const entity = img.dataset.cam;
+    const snapshots = () => {
+      img.onerror = null;
+      const tick = () => {
+        if (!img.isConnected) return;
+        const url = _haCamUrl(entity, true);
+        if (url) img.src = url;
+        setTimeout(tick, CAM_SNAPSHOT_MS);
+      };
+      tick();
+    };
+    const url = _haCamUrl(entity, false);
+    if (url) { img.onerror = snapshots; img.src = url; }
+    else snapshots();
+    if (canOpen) {
+      img.classList.add('tappable');
+      img.addEventListener('click', e => { e.stopPropagation(); _openMoreInfo(entity); });
+    }
+  });
+}
+
+// The Home Assistant frontend this page is shown in, if any: a paired TV
+// (DisplayHass) has none, so its camera is not tappable.
+function _moreInfoHost() {
+  if (_standaloneHass) return null;
+  let w = window;
+  for (let i = 0; i < 6; i++) {
+    try {
+      const ha = w.document.querySelector('home-assistant');
+      if (ha) return ha;
+    } catch (e) {
+      return null;
+    }
+    if (w.parent === w) break;
+    w = w.parent;
+  }
+  return null;
+}
+function _openMoreInfo(entityId) {
+  _moreInfoHost()?.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId }, bubbles: true, composed: true }));
+}
+
 function _recomputeHaAlert() {
   const wasActive = !!_haAlertActive;
   const doors = HA_DOORS.filter(d => _haDoorAlerts[d.key])
-    .map(d => ({ label: d.label, operator: _haDoorAlerts[d.key].operator }));
+    .map(d => ({ label: d.label, operator: _haDoorAlerts[d.key].operator, camera: (CFG[d.camera] || '').trim() }));
   _haAlertActive = _haDoorbellAlert
     ? { type: 'doorbell', endsAt: _haDoorbellAlert.endsAt }
     : _haBroadcastAlert
@@ -6512,6 +6591,8 @@ function mergeCfg(d) {
   if (d.haFrontDoorOperatorEntity != null) CFG.haFrontDoorOperatorEntity = d.haFrontDoorOperatorEntity;
   if (d.haBackDoorEntity != null) CFG.haBackDoorEntity = d.haBackDoorEntity;
   if (d.haBackDoorOperatorEntity != null) CFG.haBackDoorOperatorEntity = d.haBackDoorOperatorEntity;
+  if (d.haFrontDoorCameraEntity != null) CFG.haFrontDoorCameraEntity = d.haFrontDoorCameraEntity;
+  if (d.haBackDoorCameraEntity != null) CFG.haBackDoorCameraEntity = d.haBackDoorCameraEntity;
   if (d.haDoorbellEntity != null) CFG.haDoorbellEntity = d.haDoorbellEntity;
   if (d.haThermostatEntity != null) CFG.haThermostatEntity = d.haThermostatEntity;
   if (d.weatherSource != null)     CFG.weatherSource = d.weatherSource;

@@ -9,6 +9,8 @@
 //
 //   door      — persistent while the front door sensor is on/open
 //   backdoor  — the same for the back door sensor
+//               (either shows its door's camera live, if one is set; tap it
+//               for the camera's more-info dialog)
 //   broadcast — each spoken announcement on this screen's speakers (or any,
 //               naming the rooms, if it has none), for broadcastSeconds
 //   doorbell  — each off -> on change of the doorbell sensor, for 15s
@@ -22,10 +24,11 @@ const CONFIG_REFRESH_MS = 60_000;
 const HASS_RETRY_MS = 2_000;
 const PLAYING_POLL_MS = 2_000;
 const PLAYING_GRACE_MS = 5_000; // rides out the gap between tracks
+const CAM_SNAPSHOT_MS = 1_500; // snapshot refresh when the live stream fails
 const PRIORITY = ["doorbell", "broadcast", "door", "backdoor"];
 const DOORS = [
-  { type: "door", label: "Front", entity: "door", operator: "operator" },
-  { type: "backdoor", label: "Back", entity: "backDoor", operator: "backOperator" },
+  { type: "door", label: "Front", entity: "door", operator: "operator", camera: "doorCamera" },
+  { type: "backdoor", label: "Back", entity: "backDoor", operator: "backOperator", camera: "backDoorCamera" },
 ];
 
 const esc = (s) =>
@@ -42,6 +45,7 @@ class AlertWatcher {
     this.timers = new Map();
     this.states = {};
     this.ent = {};
+    this.cams = {};
     this.cfgKey = null;
     this.unsub = null;
     this.annUnsub = null;
@@ -193,8 +197,15 @@ class AlertWatcher {
           console.warn("Rundown announcements:", err?.message || err); // retried on the next sync
         }
       }
-      const key = JSON.stringify(ent);
+      // Cameras are read from the frontend's states when shown, so they are
+      // not subscribed to, but changing one still re-reads the alerts.
+      const cams = {
+        doorCamera: (cfg.haFrontDoorCameraEntity || "").trim(),
+        backDoorCamera: (cfg.haBackDoorCameraEntity || "").trim(),
+      };
+      const key = JSON.stringify([ent, cams]);
       if (key === this.cfgKey) return;
+      this.cams = cams;
       this._reset(ent, key);
       const ids = [...new Set(Object.values(ent).filter(Boolean))];
       if (!ids.length) return;
@@ -248,9 +259,10 @@ class AlertWatcher {
       const open = this.states[door] === "on" || this.states[door] === "open";
       const who = operator && isReal(this.states[operator]) ? this.states[operator] : "";
       const sub = who ? `Opened by ${who}` : "";
+      const cam = this.cams[d.camera] || "";
       const cur = this.alerts.get(d.type);
-      if (open && (!cur || cur.sub !== sub)) {
-        this.alerts.set(d.type, { type: d.type, kind: "door", title: `${d.label} Door Open`, sub });
+      if (open && (!cur || cur.sub !== sub || cur.cam !== cam)) {
+        this.alerts.set(d.type, { type: d.type, kind: "door", title: `${d.label} Door Open`, sub, cam });
         this._notify();
       } else if (!open && cur) {
         this.alerts.delete(d.type);
@@ -272,6 +284,14 @@ class AlertWatcher {
     if (own.length && a.speakers.length && !a.speakers.some((s) => own.includes(s))) return;
     const rooms = !own.length && a.rooms.length ? `Played in ${a.rooms.join(", ")}` : "";
     this._show({ type: "broadcast", title: "Announcement", msg: a.message, sub: rooms }, this.broadcastSeconds);
+  }
+
+  // The camera's MJPEG stream, authorised by the access token in its state.
+  camUrl(entity, snapshot) {
+    const token = this._hass()?.states[entity]?.attributes?.access_token;
+    if (!token) return "";
+    const base = `/api/${snapshot ? "camera_proxy" : "camera_proxy_stream"}/${encodeURIComponent(entity)}?token=${encodeURIComponent(token)}`;
+    return snapshot ? `${base}&t=${Date.now()}` : base;
   }
 
   // Showing an alert that is already up restarts its countdown.
@@ -348,6 +368,9 @@ const CSS = `
 .title { font-weight:700; font-size:3.8vh; line-height:1.15; color:var(--text); text-transform:uppercase; letter-spacing:.05em; }
 .sub { font-size:2.9vh; color:var(--text-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .msg { font-size:3.3vh; color:var(--text); line-height:1.35; overflow:hidden; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; }
+.cam { position:relative; display:block; align-self:center; width:auto; height:auto; max-width:100%; max-height:40vh; border-radius:3px;
+  pointer-events:auto; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+:host([night="true"]) .cam { opacity:.35; filter:grayscale(1); }
 .progress { position:relative; flex-shrink:0; height:.5vh; min-height:3px; border-radius:1px; background:rgba(255,255,255,.1); overflow:hidden; }
 .fill { height:100%; width:100%; background:var(--good); transform-origin:left center; }
 @keyframes fadeUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
@@ -443,7 +466,7 @@ class RundownTweaksAlerts extends HTMLElement {
     // move — moving a node would cancel its countdown transition.
     let prev = null;
     list.forEach((a) => {
-      const sig = JSON.stringify([a.title, a.sub, a.msg, a.endsAt]);
+      const sig = JSON.stringify([a.title, a.sub, a.msg, a.endsAt, a.cam]);
       keep.add(a.type);
       const el = stack.querySelector(`.toast[data-type="${a.type}"]:not(.out)`);
       if (el && el.dataset.sig === sig) {
@@ -455,6 +478,7 @@ class RundownTweaksAlerts extends HTMLElement {
       else if (prev) prev.after(fresh);
       else stack.prepend(fresh);
       this._countdown(fresh, a);
+      this._startCam(fresh, a.cam);
       prev = fresh;
     });
     stack.querySelectorAll(".toast:not(.out)").forEach((el) => {
@@ -476,8 +500,41 @@ class RundownTweaksAlerts extends HTMLElement {
       (a.msg ? `<div class="msg">${esc(a.msg)}</div>` : "") +
       (a.sub ? `<div class="sub">${esc(a.sub)}</div>` : "") +
       `</div></div>` +
+      (a.cam ? `<img class="cam" alt="">` : "") +
       (a.endsAt ? `<div class="progress"><div class="fill"></div></div>` : "");
     return el;
+  }
+
+  // Live feed, or a snapshot every CAM_SNAPSHOT_MS if the stream fails. Tap
+  // for the camera's more-info dialog; the clock card underneath has tap
+  // handling of its own, so its events stop here.
+  _startCam(el, entity) {
+    const img = el.querySelector("img.cam");
+    if (!img || !entity) return;
+    const snapshots = () => {
+      img.onerror = null;
+      const tick = () => {
+        if (!img.isConnected) return;
+        const url = watcher.camUrl(entity, true);
+        if (url) img.src = url;
+        setTimeout(tick, CAM_SNAPSHOT_MS);
+      };
+      tick();
+    };
+    const url = watcher.camUrl(entity, false);
+    if (url) {
+      img.onerror = snapshots;
+      img.src = url;
+    } else {
+      snapshots();
+    }
+    for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "touchstart", "touchend"]) {
+      img.addEventListener(type, (e) => e.stopPropagation());
+    }
+    img.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: entity }, bubbles: true, composed: true }));
+    });
   }
 
   // Counts the bar down from however much of the alert's time is left, so a
