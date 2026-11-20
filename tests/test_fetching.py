@@ -93,38 +93,28 @@ async def test_config_push(hass: HomeAssistant, hass_ws_client):
     assert msg["type"] == "event" and msg["event"] == {"changed": True}
 
 
-ACIS_META = {
-    "meta": [
-        # Closer, but stopped reporting long ago: skipped.
-        {"uid": 1, "name": "OLD FARM", "ll": [-77.35, 38.95], "valid_daterange": [["1948-08-01", "1954-07-31"]]},
-        {"uid": 2, "name": "WASHINGTON DULLES INTL AP", "ll": [-77.447, 38.935], "valid_daterange": [["1960-04-01", "2099-01-01"]]},
-    ]
-}
-ACIS_DAY = {"meta": {"name": "WASHINGTON DULLES INTL AP"}, "smry": [[["79", "1985-11-20"]], [["18", "1980-11-20"]], ["54.8"], ["34.4"]]}
+
+ACIS_DAY = {"smry": [[["79", "1985-11-20"]], [["18", "1980-11-20"]], ["54.8"], ["34.4"]]}
 
 
-async def test_almanac_uses_nearest_station_with_normals(hass: HomeAssistant, hass_ws_client, aioclient_mock):
-    aioclient_mock.get(f"{ws.ACIS_API}/StnMeta", json=ACIS_META)
+async def test_almanac_uses_dulles_and_is_shared(hass: HomeAssistant, hass_ws_client, aioclient_mock):
     aioclient_mock.get(f"{ws.ACIS_API}/StnData", json=ACIS_DAY)
-    client = await _client(hass, hass_ws_client, {"latitude": 38.95, "longitude": -77.35})
+    client = await _client(hass, hass_ws_client, {})
     for i in (1, 2):
         await client.send_json({"id": i, "type": f"{DOMAIN}/almanac"})
         msg = await client.receive_json()
         assert msg["success"], msg
     result = msg["result"]
-    assert result["station"] == "Washington Dulles Intl Ap"
     assert (result["record_high"], result["record_high_year"]) == (79.0, 1985)
     assert (result["record_low"], result["record_low_year"]) == (18.0, 1980)
-    assert (result["normal_high"], result["normal_low"], result["since"]) == (54.8, 34.4, 1960)
-    # One lookup and one day's data, shared by both requests.
-    assert aioclient_mock.call_count == 2
-    assert '"uid": 2' in str(aioclient_mock.mock_calls[1][1].query["params"])
+    assert (result["normal_high"], result["normal_low"]) == (54.8, 34.4)
+    assert aioclient_mock.call_count == 1
+    assert '"sid": "IAD"' in aioclient_mock.mock_calls[0][1].query["params"]
 
 
 async def test_almanac_without_normals_is_an_error_not_a_guess(hass: HomeAssistant, hass_ws_client, aioclient_mock):
-    aioclient_mock.get(f"{ws.ACIS_API}/StnMeta", json=ACIS_META)
-    aioclient_mock.get(f"{ws.ACIS_API}/StnData", json={**ACIS_DAY, "smry": [[["79", "1985-11-20"]], [["18", "1980-11-20"]], ["M"], ["M"]]})
-    client = await _client(hass, hass_ws_client, {"latitude": 38.95, "longitude": -77.35})
+    aioclient_mock.get(f"{ws.ACIS_API}/StnData", json={"smry": [[["79", "1985-11-20"]], [["18", "1980-11-20"]], ["M"], ["M"]]})
+    client = await _client(hass, hass_ws_client, {})
     await client.send_json({"id": 1, "type": f"{DOMAIN}/almanac"})
     msg = await client.receive_json()
-    assert not msg["success"] and msg["error"]["code"] == "no_station"
+    assert not msg["success"] and msg["error"]["code"] == "no_data"

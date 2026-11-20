@@ -540,9 +540,6 @@ body.mode-mobile #wx-cfg-modal { display:none; }
 .alm-end-num { font-family:var(--font-mono); font-weight:600; font-size:var(--t-sm); white-space:nowrap; }
 .alm-end-yr { font-family:var(--font-mono); font-size:var(--t-2xs); color:var(--text-faint); margin-left:3px; }
 .alm-end-cap { font-family:var(--font-sans); font-size:var(--t-2xs); text-transform:uppercase; letter-spacing:.08em; color:var(--text-faint); white-space:nowrap; }
-.alm-source { font-family:var(--font-sans); font-size:var(--t-2xs); color:var(--text-faint); text-align:center; margin-top:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-/* Short TV panels (720p) have no room under the scale for the station line. */
-@media (max-height: 800px) { body.mode-desktop .alm-source { display:none; } }
 
 /* Solar Cycle — no icons, just the arc (with a live position dot) and
    the two times anchored under its own left/right ends, vertically
@@ -1347,7 +1344,6 @@ body.theme-is #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:none
 #mob-app .alm-end-num { font-family:var(--font-mono); font-weight:600; font-size:var(--t-sm); white-space:nowrap; }
 #mob-app .alm-end-yr { font-family:var(--font-mono); font-size:var(--t-2xs); color:var(--text-faint); margin-left:3px; }
 #mob-app .alm-end-cap { font-family:var(--font-sans); font-size:var(--t-2xs); text-transform:uppercase; letter-spacing:.08em; color:var(--text-faint); white-space:nowrap; }
-#mob-app .alm-source { font-family:var(--font-sans); font-size:var(--t-2xs); color:var(--text-faint); text-align:center; margin-top:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
 #mob-app .mw-moon { display:flex; align-items:center; gap:clamp(14px,2vw,22px); }
 #mob-app .mw-moon-ic { width:clamp(2.4rem,7vh,3.6rem); height:clamp(2.4rem,7vh,3.6rem); filter:drop-shadow(0 0 8px rgba(255,255,255,.2)); flex-shrink:0; }
@@ -4610,10 +4606,10 @@ const wxSpeedUnit = () => CFG.units === 'si' ? 'km/h' : 'mph';
 const wxToF = t => CFG.units === 'si' ? t * 9 / 5 + 32 : t;
 const wxFromF = f => CFG.units === 'si' ? (f - 32) * 5 / 9 : f;
 
-// Today's record high/low and 1991-2020 normals from the nearest NOAA
-// station (va_rundown_tweaks/almanac), fetched once a day. Null when there
-// is no station nearby or it can't be reached: the Almanac slide is then
-// skipped rather than filled with made-up numbers.
+// Today's record high/low and 1991-2020 normals at Dulles from NOAA
+// (va_rundown_tweaks/almanac), fetched once a day. Null when NOAA can't be
+// reached: the Almanac slide is then skipped rather than filled with
+// made-up numbers.
 let _almanac = null;
 async function loadAlmanac() {
   const day = new Date().toDateString();
@@ -4651,7 +4647,6 @@ function almanacSlideHTML(todayHi) {
           <div class="alm-end alm-end--mid"><span class="alm-end-cap">Normal ${Math.round(normLo)}°–${Math.round(normHi)}°</span></div>
           <div class="alm-end alm-end--hi"><span class="alm-end-num" style="color:var(--hi)">${Math.round(hi)}°<span class="alm-end-yr">${yr(a.record_high_year)}</span></span><span class="alm-end-cap">Record High</span></div>
         </div>
-        <div class="alm-source" title="NOAA records${a.since ? ` since ${a.since}` : ''}, 1991-2020 normals">${escapeRc(a.station || 'NOAA')}</div>
       </div>
     </div>
   </div>`;

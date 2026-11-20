@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from datetime import date, timedelta
 import hashlib
 import json
 import logging
@@ -31,8 +30,6 @@ from .const import (
     CONF_ESV_KEY,
     CONF_LASTFM_KEY,
     CONF_LASTFM_USER,
-    CONF_LATITUDE,
-    CONF_LONGITUDE,
     CONF_MS_REFRESH_TOKEN,
     CONF_TODO_SOURCE,
     CONF_WMATA_KEY,
@@ -568,12 +565,11 @@ async def ws_lastfm(
 
 
 # NOAA's Applied Climate Information System: official station records and
-# 1991-2020 normals, free and keyless (US stations only).
+# 1991-2020 normals, free and keyless.
 ACIS_API = "https://data.rcc-acis.org"
 DATA_ALMANAC_CACHE = f"{DOMAIN}_almanac_cache"
-# Look for a station within about 50 miles of the configured location.
-ALMANAC_SEARCH_DEG = 0.75
-NORMALS_START = "1991-01-01"
+# Always Washington Dulles: the household's reference station.
+ALMANAC_STATION = "IAD"
 
 
 def _acis_url(endpoint: str, params: dict[str, Any]) -> str:
@@ -586,22 +582,6 @@ def _acis_num(value: Any) -> float | None:
         return float(value)
     except (TypeError, ValueError):
         return None
-
-
-def _nearby_stations(meta: dict[str, Any], lat: float, lon: float, today: str) -> list[dict[str, Any]]:
-    """Stations still reporting with a record that covers the normals period, nearest first."""
-    cutoff = (date.fromisoformat(today) - timedelta(days=14)).isoformat()
-    found = []
-    for stn in meta.get("meta") or []:
-        ranges = [r for r in stn.get("valid_daterange") or [] if len(r) == 2]
-        ll = stn.get("ll") or []
-        if not ranges or len(ll) != 2 or stn.get("uid") is None:
-            continue
-        start, end = ranges[0]
-        if start > NORMALS_START or end < cutoff:
-            continue
-        found.append({**stn, "_since": int(start[:4]), "_dist": (ll[0] - lon) ** 2 + (ll[1] - lat) ** 2})
-    return sorted(found, key=lambda s: s["_dist"])
 
 
 def _day_elems(month_day: str) -> list[dict[str, Any]]:
@@ -629,9 +609,7 @@ def parse_almanac(data: dict[str, Any]) -> dict[str, Any] | None:
     values = [_acis_num(v) for v in (rec_hi, rec_lo, norm_hi, norm_lo)]
     if any(v is None for v in values):
         return None
-    meta = data.get("meta") or {}
     return {
-        "station": str(meta.get("name") or "").title(),
         "record_high": values[0],
         "record_high_year": int(str(rec_hi_date)[:4]),
         "record_low": values[1],
@@ -646,44 +624,26 @@ def parse_almanac(data: dict[str, Any]) -> dict[str, Any] | None:
 async def ws_almanac(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Today's record high/low and normals from the nearest NOAA station.
-
-    Fetched once a day for every screen. Outside the US there is no
-    station, and the page leaves the Almanac out of the rotation.
-    """
-    if (entry := _loaded_entry(hass)) is None:
+    """Today's record high/low and normals at Dulles, fetched once a day for every screen."""
+    if _loaded_entry(hass) is None:
         _not_loaded(connection, msg)
         return
-    lat = entry.options.get(CONF_LATITUDE)
-    lon = entry.options.get(CONF_LONGITUDE)
-    lat = float(lat if lat is not None else hass.config.latitude)
-    lon = float(lon if lon is not None else hass.config.longitude)
     today = dt_util.now().date().isoformat()
 
     async def _fetch() -> Any:
-        box = [lon - ALMANAC_SEARCH_DEG, lat - ALMANAC_SEARCH_DEG, lon + ALMANAC_SEARCH_DEG, lat + ALMANAC_SEARCH_DEG]
-        meta = await _async_get_json(
+        data = await _async_get_json(
             hass,
-            _acis_url("StnMeta", {"bbox": ",".join(f"{v:.4f}" for v in box), "elems": "maxt,mint",
-                                  "meta": "uid,name,ll,valid_daterange"}),
+            _acis_url("StnData", {"sid": ALMANAC_STATION, "sdate": "por", "edate": today,
+                                  "elems": _day_elems(today[5:])}),
             {},
             "NOAA ACIS",
         )
-        # The nearest few, since a co-op station often has records but no normals.
-        for stn in _nearby_stations(meta, lat, lon, today)[:4]:
-            data = await _async_get_json(
-                hass,
-                _acis_url("StnData", {"uid": stn["uid"], "sdate": "por", "edate": today,
-                                      "elems": _day_elems(today[5:]), "meta": "name"}),
-                {},
-                "NOAA ACIS",
-            )
-            if (result := parse_almanac(data)) is not None:
-                return {**result, "since": stn["_since"], "date": today}
-        raise _FetchError("no_station", "No NOAA station with records and normals near this location")
+        if (result := parse_almanac(data)) is None:
+            raise _FetchError("no_data", "NOAA has no records or normals for today")
+        return {**result, "date": today}
 
     try:
-        data = await _async_shared(hass, DATA_ALMANAC_CACHE, f"{lat:.3f},{lon:.3f},{today}", 24 * 3600, _fetch)
+        data = await _async_shared(hass, DATA_ALMANAC_CACHE, today, 24 * 3600, _fetch)
     except _FetchError as err:
         connection.send_error(msg["id"], err.code, str(err))
         return
