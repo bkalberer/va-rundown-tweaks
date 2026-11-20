@@ -204,7 +204,6 @@ WX_SLIDES: dict[str, str] = {
     "h2": "Tomorrow Morning",
     "h3": "Tomorrow Night",
     "daily": "5-Day Forecast",
-    "almanac": "Almanac",
     "moon": "Moon Phase",
     "sun": "Sunrise/Sunset",
 }
@@ -240,7 +239,6 @@ DEFAULT_WX_SLIDE_TIMES: dict[str, int] = {
     "h2": 10,
     "h3": 10,
     "daily": 15,
-    "almanac": 10,
     "moon": 10,
     "sun": 10,
 }

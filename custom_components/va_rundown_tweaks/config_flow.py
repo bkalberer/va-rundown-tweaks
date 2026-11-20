@@ -494,7 +494,9 @@ class RundownOptionsFlow(OptionsFlow):
                 _optional(CONF_LATITUDE, o): _number(-90, 90, step="any"),
                 _optional(CONF_LONGITUDE, o): _number(-180, 180, step="any"),
                 vol.Required(CONF_WX_ROTATION, default=o[CONF_WX_ROTATION]): sel.BooleanSelector(),
-                vol.Required(CONF_WX_SLIDES_ENABLED, default=o[CONF_WX_SLIDES_ENABLED]): _select(
+                vol.Required(
+                    CONF_WX_SLIDES_ENABLED, default=[s for s in o[CONF_WX_SLIDES_ENABLED] if s in WX_SLIDES]
+                ): _select(
                     list(WX_SLIDES), "wx_slide", multiple=True
                 ),
                 vol.Required("slide_times"): section(

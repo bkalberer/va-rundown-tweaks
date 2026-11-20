@@ -44,7 +44,9 @@
   --rule-bright: rgba(255,255,255,0.55);
   --rule-mid:    rgba(255,255,255,0.18);
   --hi: #c8cdd2;
-  --lo: #5a6470;
+  /* Cool slate so lows read as "lower" beside --hi, but still 4.5:1+ on the
+     glass panels (the old #5a6470 was about 3:1). */
+  --lo: #8796a8;
   --sv: #6b7280; --or: #e07b1a; --rd: #c93030;
   --bl: #1a5fa0; --gr: #1a8c4e; --yl: #c8a800;
   /* App-chrome semantic colors — distinct from the WMATA transit line
@@ -500,9 +502,8 @@ body.mode-mobile #wx-cfg-modal { display:none; }
 .wx-f-track { display:flex; height:100%; transition:transform var(--dur-slow) var(--ease-out); }
 .wx-f-slide { width:100%; flex-shrink:0; display:flex; flex-direction:column; overflow:hidden; }
 /* overflow:hidden above is load-bearing: these slides sit side by side in
-   one flex track, so anything a slide paints outside its own box (the
-   almanac's absolutely-positioned .alm-callout at left:<pct>%, most
-   often) lands on top of the NEXT slide instead of being clipped. */
+   one flex track, so anything a slide paints outside its own box lands
+   on top of the NEXT slide instead of being clipped. */
 .wx-f-progress { position:absolute; bottom:0; left:0; right:0; height:2px; background:rgba(255,255,255,0.04); z-index:10; }
 .wx-f-progress-fill { height:100%; background:var(--text-muted); width:0; }
 /* Clamped to whole lines that fit above the progress bar (P3) — see
@@ -518,26 +519,6 @@ body.mode-mobile #wx-cfg-modal { display:none; }
   flex: 1; min-height: 0;
 }
 .wx-f-summary-text.clamped { flex: 0 1 auto; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; padding-bottom: 0; }
-/* Climate Almanac — a range track instead of two flat number boxes, so
-   "today vs. normal vs. record" is a position you can read at a glance
-   rather than three numbers you have to compare in your head. Built
-   entirely from existing tokens (--lo/--hi/--text/--ink-2) — no new
-   colors introduced. */
-.wx-almanac { display:flex; flex-direction:column; justify-content:center; flex:1; padding-top:4px; }
-.alm-scale { position:relative; padding-top:26px; }
-.alm-callout { position:absolute; top:0; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; pointer-events:none; }
-.alm-callout-val { font-family:var(--font-mono); font-weight:600; font-size:var(--t-sm); color:var(--text); white-space:nowrap; filter:drop-shadow(0 0 4px rgba(255,255,255,.3)); }
-.alm-callout-tick { width:1px; height:7px; background:rgba(255,255,255,.35); margin-top:3px; }
-.alm-track { position:relative; height:6px; border-radius:3px; background:linear-gradient(to right, var(--lo), var(--text-muted) 48%, var(--hi)); }
-.alm-band { position:absolute; top:-3px; bottom:-3px; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.28); border-radius:5px; }
-.alm-dot { position:absolute; top:50%; width:10px; height:10px; border-radius:50%; background:var(--text); border:2px solid var(--ink-2); transform:translate(-50%,-50%); box-shadow:0 0 0 1px rgba(255,255,255,.4), 0 0 6px rgba(255,255,255,.5); }
-.alm-ends { display:flex; justify-content:space-between; align-items:flex-start; margin-top:10px; gap:6px; }
-.alm-end { display:flex; flex-direction:column; gap:2px; min-width:0; }
-.alm-end--hi { align-items:flex-end; text-align:right; }
-.alm-end--mid { flex:1; align-items:center; text-align:center; }
-.alm-end-num { font-family:var(--font-mono); font-weight:600; font-size:var(--t-sm); white-space:nowrap; }
-.alm-end-yr { font-family:var(--font-mono); font-size:var(--t-2xs); color:var(--text-faint); margin-left:3px; }
-.alm-end-cap { font-family:var(--font-sans); font-size:var(--t-2xs); text-transform:uppercase; letter-spacing:.08em; color:var(--text-faint); white-space:nowrap; }
 
 /* Solar Cycle — no icons, just the arc (with a live position dot) and
    the two times anchored under its own left/right ends, vertically
@@ -1104,8 +1085,8 @@ body.admin #add-widget-menu.open { display:block; animation: awm-pop .16s cubic-
 /* ── Weather module ──────────────────────────────────────────────────
    Three fixed bands (current conditions / hourly strip) sized to just
    what they need, then everything left over goes to the sub-slide
-   rotation — the same Next-12-Hours / period-summary / 5-day / almanac
-   / moon / sun set the desktop widget rotates through, so the mobile
+   rotation — the same Next-12-Hours / period-summary / 5-day / moon
+   / sun set the desktop widget rotates through, so the mobile
    Weather module isn't just current-conditions-plus-hourly anymore. */
 #mob-app .mc-weather { flex:1; min-height:0; display:flex; flex-direction:column; gap:clamp(6px,1.1vh,12px); }
 #mob-app .mw-top { display:flex; align-items:center; gap:clamp(12px,2vw,22px); flex-shrink:0; }
@@ -1127,7 +1108,7 @@ body.admin #add-widget-menu.open { display:block; animation: awm-pop .16s cubic-
    is for a phone held upright, where height is plentiful. */
 @media (min-aspect-ratio: 1/1) {
   /* Current conditions and the hourly strip share one row, so the
-     products below (5-day, almanac, solar cycle...) get the height. */
+     products below (5-day, moon, solar cycle...) get the height. */
   #mob-app .mc-weather { display:grid; grid-template-columns:minmax(0, auto) minmax(0, 1.25fr); grid-template-rows:auto minmax(0, 1fr); column-gap:clamp(14px,2vw,24px); }
   #mob-app .mw-top { grid-column:1; grid-row:1; }
   #mob-app .mw-side { max-width:19em; }
@@ -1258,7 +1239,7 @@ body.admin #add-widget-menu.open { display:block; animation: awm-pop .16s cubic-
    header (city/time/badge) is showing — hide it only for that slide. */
 body.theme-is #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:none; }
 
-/* ── Weather sub-slides — every product (Next 12 Hours, 5-Day, Almanac,
+/* ── Weather sub-slides — every product (Next 12 Hours, 5-Day,
    Moon, Sun...) is shown in full every time the Weather module comes up,
    one after another, each for its own duration (see WX_SUB_SLIDES). The
    outer #mob-progress bar spans the whole visit (all products summed);
@@ -1325,23 +1306,6 @@ body.theme-is #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:none
 #mob-app .f5-bar { position:relative; height:5px; border-radius:3px; background:rgba(255,255,255,.08); }
 #mob-app .f5-fill { position:absolute; top:0; bottom:0; border-radius:3px; filter:saturate(.45) brightness(.92); opacity:.7; }
 
-/* Climate Almanac range track — same design as rundown.html's, reusing
-   its exact --lo/--hi/--text token gradient. */
-#mob-app .wx-almanac { display:flex; flex-direction:column; justify-content:center; flex:1; }
-#mob-app .alm-scale { position:relative; padding-top:28px; }
-#mob-app .alm-callout { position:absolute; top:0; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; pointer-events:none; }
-#mob-app .alm-callout-val { font-family:var(--font-mono); font-weight:600; font-size:var(--t-sm); color:var(--text); white-space:nowrap; filter:drop-shadow(0 0 4px rgba(255,255,255,.3)); }
-#mob-app .alm-callout-tick { width:1px; height:7px; background:rgba(255,255,255,.35); margin-top:3px; }
-#mob-app .alm-track { position:relative; height:6px; border-radius:3px; background:linear-gradient(to right, var(--lo), var(--text-muted) 48%, var(--hi)); }
-#mob-app .alm-band { position:absolute; top:-3px; bottom:-3px; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.28); border-radius:5px; }
-#mob-app .alm-dot { position:absolute; top:50%; width:10px; height:10px; border-radius:50%; background:var(--text); border:2px solid var(--ink-2); transform:translate(-50%,-50%); box-shadow:0 0 0 1px rgba(255,255,255,.4), 0 0 6px rgba(255,255,255,.5); }
-#mob-app .alm-ends { display:flex; justify-content:space-between; align-items:flex-start; margin-top:12px; gap:6px; }
-#mob-app .alm-end { display:flex; flex-direction:column; gap:2px; min-width:0; }
-#mob-app .alm-end--hi { align-items:flex-end; text-align:right; }
-#mob-app .alm-end--mid { flex:1; align-items:center; text-align:center; }
-#mob-app .alm-end-num { font-family:var(--font-mono); font-weight:600; font-size:var(--t-sm); white-space:nowrap; }
-#mob-app .alm-end-yr { font-family:var(--font-mono); font-size:var(--t-2xs); color:var(--text-faint); margin-left:3px; }
-#mob-app .alm-end-cap { font-family:var(--font-sans); font-size:var(--t-2xs); text-transform:uppercase; letter-spacing:.08em; color:var(--text-faint); white-space:nowrap; }
 
 #mob-app .mw-moon { display:flex; align-items:center; gap:clamp(14px,2vw,22px); }
 #mob-app .mw-moon-ic { width:clamp(2.4rem,7vh,3.6rem); height:clamp(2.4rem,7vh,3.6rem); filter:drop-shadow(0 0 8px rgba(255,255,255,.2)); flex-shrink:0; }
@@ -2069,7 +2033,6 @@ const DEF_WX_SLIDES = [
   { id: 'h2', label: 'Tomorrow Morning', enabled: true, time: 10 },
   { id: 'h3', label: 'Tomorrow Night', enabled: true, time: 10 },
   { id: 'daily', label: '5-Day Forecast', enabled: true, time: 15 },
-  { id: 'almanac', label: 'Almanac', enabled: true, time: 10 },
   { id: 'moon', label: 'Moon Phase', enabled: true, time: 10 },
   { id: 'sun', label: 'Sunrise/Sunset', enabled: true, time: 10 }
 ];
@@ -4104,7 +4067,7 @@ let _wxRotInt = null, _wxSlide = 0;
 // lines that fit above the rotation's progress bar (P3), so a short TV
 // screen ends on a full line instead of half a line running under the bar.
 function _clampSummaries() {
-  document.querySelectorAll('#weather-body .wx-f-slide > .wx-f-summary-text:not(.wx-almanac):not([style])').forEach(el => {
+  document.querySelectorAll('#weather-body .wx-f-slide > .wx-f-summary-text:not([style])').forEach(el => {
     el.classList.remove('clamped');
     el.style.webkitLineClamp = '';
     const cs = getComputedStyle(el);
@@ -4709,7 +4672,6 @@ function getMoonIcon(phase) {
   `;
 }
 
-const ALMANAC_IC = `<svg viewBox="0 0 24 24" class="wx-svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`;
 
 const WX_THERM = `<svg viewBox="0 0 24 24" class="wx-svg" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke="currentColor" d="M14 14.76V3.5a2 2 0 0 0-4 0v11.26a4.5 4.5 0 1 0 4 0z"/></svg>`;
 const WX_DROP = `<svg viewBox="0 0 24 24" class="wx-svg" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke="currentColor" d="M12 2.5c4 5.2 7 9 7 12.5a7 7 0 1 1-14 0c0-3.5 3-7.3 7-12.5z"/></svg>`;
@@ -4922,51 +4884,6 @@ function renderWeather(el,d){
       h2: () => slides[1]?.length ? `<div class="wx-f-slide"><div class="wx-sec">${new Date(slides[1][0].time*1000).getDate()===now.getDate()?'':'Tomorrow '}${getPeriodName(slides[1][0].time)}</div><div class="wx-f-summary-text fi">${generateSummary(slides[1])}</div></div>` : '',
       h3: () => slides[2]?.length ? `<div class="wx-f-slide"><div class="wx-sec">${new Date(slides[2][0].time*1000).getDate()===now.getDate()?'':'Tomorrow '}${getPeriodName(slides[2][0].time)}</div><div class="wx-f-summary-text fi">${generateSummary(slides[2])}</div></div>` : '',
       daily: () => `<div class="wx-f-slide"><div class="wx-sec">5-Day Forecast</div><div class="wx-forecast">${fHTML}</div></div>`,
-      // No historical-climate API is wired in, so record/normal values are
-      // illustrative offsets from today's reading rather than real station
-      // data — same simplification the old two-box version used, just
-      // rendered as a range instead of bare numbers.
-      almanac: () => {
-        const lo = c.temperature - 28, hi = c.temperature + 18;
-        const normLo = c.temperature - 12, normHi = c.temperature - 2;
-        const todayHi = dy[0]?.temperatureHigh ?? (c.temperature + 6);
-        const pct = v => Math.max(0, Math.min(100, ((v - lo) / (hi - lo)) * 100));
-        const bandL = pct(normLo), bandR = pct(normHi), todayPct = pct(todayHi);
-        // Callout is centre-anchored, so hold it far enough in from the ends
-        // that the whole number stays inside the (now-clipping) slide; the dot
-        // below still marks the true position. todayPct pins to 100% on any
-        // morning where the day's high is well above the current temperature,
-        // so this is the common case, not an edge case.
-        const calloutPct = Math.max(7, Math.min(93, todayPct));
-        return `<div class="wx-f-slide">
-        <div class="wx-sec">Climate Almanac</div>
-        <div class="wx-f-summary-text fi wx-almanac">
-          <div class="alm-scale">
-            <div class="alm-callout" style="left:${calloutPct}%;">
-              <span class="alm-callout-val">${Math.round(todayHi)}°</span>
-              <span class="alm-callout-tick"></span>
-            </div>
-            <div class="alm-track">
-              <div class="alm-band" style="left:${bandL}%; width:${Math.max(bandR - bandL, 4)}%;"></div>
-              <div class="alm-dot" style="left:${todayPct}%;"></div>
-            </div>
-            <div class="alm-ends">
-              <div class="alm-end">
-                <span class="alm-end-num" style="color:var(--lo)">${Math.round(lo)}°<span class="alm-end-yr">'64</span></span>
-                <span class="alm-end-cap">Record Low</span>
-              </div>
-              <div class="alm-end alm-end--mid">
-                <span class="alm-end-cap">Normal ${Math.round(normLo)}°–${Math.round(normHi)}°</span>
-              </div>
-              <div class="alm-end alm-end--hi">
-                <span class="alm-end-num" style="color:var(--hi)">${Math.round(hi)}°<span class="alm-end-yr">'98</span></span>
-                <span class="alm-end-cap">Record High</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>`;
-      },
       // moon/sun slide icon sizes (2.8rem / 1.5rem below) are one-off
       // decorative glyphs, not reading text — intentionally left off the
       // --t-* type scale rather than forced into a token used once.
@@ -5019,15 +4936,18 @@ function renderWeather(el,d){
       }
     };
 
-    const activeHTML = enabledSlides.map(s => {
-      if (typeof slideMap[s.id] === 'function') return slideMap[s.id]();
-      return '';
-    }).filter(Boolean);
+    // Pair each slide with its duration before dropping empty or retired
+    // ones (a saved list may still name the removed Almanac), so the
+    // timings stay lined up with the slides actually shown.
+    const active = enabledSlides
+      .map(s => ({ html: typeof slideMap[s.id] === 'function' ? slideMap[s.id]() : '', time: s.time }))
+      .filter(s => s.html);
+    const activeHTML = active.map(s => s.html);
     
     if (!activeHTML.length) {
       rotationHTML = fHTML ? `<div class="wx-sec">Week Ahead</div><div class="wx-forecast">${fHTML}</div>` : '';
     } else {
-      const durations = enabledSlides.map(s => s.time);
+      const durations = active.map(s => s.time);
       rotationHTML = `<div class="wx-f-viewport">
         <div class="wx-f-track">${activeHTML.join('')}</div>
         <div class="wx-f-progress"><div class="wx-f-progress-fill"></div></div>
@@ -5113,7 +5033,6 @@ const WX_SUB_SLIDES = [
   { id:'h2',      time:7 },
   { id:'h3',      time:7 },
   { id:'daily',   time:9 },
-  { id:'almanac', time:8 },
   { id:'moon',    time:6 },
   { id:'sun',     time:7 },
 ];
@@ -5231,27 +5150,6 @@ function buildWeatherSlideMap(d) {
     h2: () => slides[1]?.length ? `<div class="wx-f-slide"><div class="wx-sec">${new Date(slides[1][0].time*1000).getDate()===now.getDate()?'':'Tomorrow '}${getPeriodName(slides[1][0].time)}</div><div class="wx-f-summary-text fi wx-f-text">${generateSummary(slides[1])}</div></div>` : '',
     h3: () => slides[2]?.length ? `<div class="wx-f-slide"><div class="wx-sec">${new Date(slides[2][0].time*1000).getDate()===now.getDate()?'':'Tomorrow '}${getPeriodName(slides[2][0].time)}</div><div class="wx-f-summary-text fi wx-f-text">${generateSummary(slides[2])}</div></div>` : '',
     daily: () => `<div class="wx-f-slide"><div class="wx-sec">5-Day Forecast</div><div class="f5">${fHTML}</div></div>`,
-    almanac: () => {
-      const lo = c.temperature - 28, hi = c.temperature + 18;
-      const normLo = c.temperature - 12, normHi = c.temperature - 2;
-      const todayHi = dy[0]?.temperatureHigh ?? (c.temperature + 6);
-      const pct = v => Math.max(0, Math.min(100, ((v - lo) / (hi - lo)) * 100));
-      const bandL = pct(normLo), bandR = pct(normHi), todayPct = pct(todayHi);
-      const calloutPct = Math.max(7, Math.min(93, todayPct)); // see desktop builder
-      return `<div class="wx-f-slide"><div class="wx-sec">Climate Almanac</div>
-        <div class="wx-f-summary-text fi wx-almanac">
-          <div class="alm-scale">
-            <div class="alm-callout" style="left:${calloutPct}%;"><span class="alm-callout-val">${Math.round(todayHi)}°</span><span class="alm-callout-tick"></span></div>
-            <div class="alm-track"><div class="alm-band" style="left:${bandL}%; width:${Math.max(bandR-bandL,4)}%;"></div><div class="alm-dot" style="left:${todayPct}%;"></div></div>
-            <div class="alm-ends">
-              <div class="alm-end"><span class="alm-end-num" style="color:var(--lo)">${Math.round(lo)}°<span class="alm-end-yr">'64</span></span><span class="alm-end-cap">Record Low</span></div>
-              <div class="alm-end alm-end--mid"><span class="alm-end-cap">Normal ${Math.round(normLo)}°–${Math.round(normHi)}°</span></div>
-              <div class="alm-end alm-end--hi"><span class="alm-end-num" style="color:var(--hi)">${Math.round(hi)}°<span class="alm-end-yr">'98</span></span><span class="alm-end-cap">Record High</span></div>
-            </div>
-          </div>
-        </div>
-      </div>`;
-    },
     moon: () => {
       const mp = dy[0]?.moonPhase ?? 0;
       const idx = Math.round(mp*8) % 8;
