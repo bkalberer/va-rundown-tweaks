@@ -146,8 +146,6 @@ body {
   will-change: transform, opacity;
 }
 .bg-img { position:absolute; inset:0; background-size:cover; background-position:center; }
-#bg-blur-stage { position:fixed; inset:0; z-index:0; overflow:hidden; display:none; }
-body.low-power.mode-desktop #bg-blur-stage { display:block; }
 /* The pan/zoom runs on both .active and .out with the identical animation
    value, so swapping the class doesn't remove it: the photo keeps drifting
    while it fades out instead of snapping back to its starting framing.
@@ -205,18 +203,14 @@ body.mode-mobile #wx-cfg-modal { display:none; }
   backdrop-filter: blur(var(--glass-blur,20px));
   -webkit-backdrop-filter: blur(var(--glass-blur,20px));
 }
-/* Low-power screens (see detectLowPower()): a backdrop-filter re-blurs
-   the drifting photo behind every panel on every frame, by far the
-   heaviest thing this page draws. Those screens blur the photo itself
-   once instead (filter on the still .bg-img inside each moving slide, so
-   the compositor just moves a ready-made picture): the small-screen
-   layout covers the whole photo with glass, so the photo is simply shown
-   blurred; the desktop grid shows a blurred copy (#bg-blur-stage) only
-   where the panels are (see _clipBlurToPanels()). The weather icons also
-   hold still. */
-body.low-power .panel, body.low-power #mob-app .mob-slide { backdrop-filter:none; -webkit-backdrop-filter:none; }
-body.low-power.mode-mobile #bg-stage .bg-img,
-body.low-power #bg-blur-stage .bg-img { filter: blur(var(--bg-blur, 20px)); }
+/* Low-power small screens (see detectLowPower()): a backdrop-filter
+   re-blurs the drifting photo behind the glass on every frame, by far the
+   heaviest thing this page draws. The small-screen layout is glass edge
+   to edge, so those screens blur the photo itself instead: a filter on
+   the still .bg-img inside each moving slide, which the compositor then
+   moves as a ready-made picture. The weather icons also hold still. */
+body.low-power #mob-app .mob-slide { backdrop-filter:none; -webkit-backdrop-filter:none; }
+body.low-power #bg-stage .bg-img { filter: blur(var(--bg-blur, 20px)); }
 body.low-power .wx-svg * { animation:none !important; }
 /* Text-legibility halo — a photo background can land anywhere from
    bright snow to a dark night sky behind any given panel, and no single
@@ -1886,7 +1880,6 @@ body.theme-is #mob-app .wx-is-city { font-family: var(--is-font); }
 </head>
 <body>
 <div id="bg-stage"></div>
-<div id="bg-blur-stage"></div>
 <div id="bg-scrim"></div>
 
 <div id="app">
@@ -2664,7 +2657,8 @@ function loadFonts() {
 // A phone held upright is tall but narrow; the 16-column grid is unreadable
 // there, so a narrow screen gets the small-screen cycle too.
 const NARROW_SCREEN_PX = 700;
-// Low-power screens (Echo Shows, old tablets) get the cheaper look above.
+// Low-power small screens (Echo Shows, old tablets) get the cheaper blur
+// above; the desktop grid always keeps the real one.
 // Auto-detected from the device's RAM and cores; a screen can be forced
 // either way with ?lowpower=1 or ?lowpower=0 once, which it remembers.
 function detectLowPower() {
@@ -3019,7 +3013,7 @@ async function boot() {
 
   const mode = detectMode();
   document.body.classList.add('mode-' + mode);
-  document.body.classList.toggle('low-power', detectLowPower());
+  document.body.classList.toggle('low-power', mode === 'mobile' && detectLowPower());
 
   applyTextScale(CFG.textScale);
   applyTextShadow(CFG.textShadowEnabled);
@@ -3028,7 +3022,6 @@ async function boot() {
   applyTickerSource(CFG.tickerPrimarySource);
   applyTodoUndated(CFG.todoShowUndated);
   initBg();
-  initBlurClip();
   tickClock();
 
   if (mode === 'desktop') {
@@ -3098,37 +3091,8 @@ function applyGlass() {
   const set = (el, level) => { if (!el) return; const v = _glassVars(level); el.style.setProperty('--glass-blur', v.blur); el.style.setProperty('--glass-dark', v.dark); };
   set(document.documentElement, CFG.glassOpacity);
   set(document.getElementById('mob-app'), CFG.mobileGlassOpacity);
-  // Low-power screens blur the photo itself (see body.low-power), at the
-  // strength of whichever layout is showing.
-  const mobile = document.body.classList.contains('mode-mobile');
-  document.documentElement.style.setProperty('--bg-blur', _glassVars(mobile ? CFG.mobileGlassOpacity : CFG.glassOpacity).blur);
-}
-
-// Low-power desktop: show the blurred photo copy only behind the panels,
-// as one clip path of rounded rectangles, re-cut whenever a panel moves,
-// resizes, appears or hides.
-let _blurClipObserver = null;
-function _clipBlurToPanels() {
-  const stage = document.getElementById('bg-blur-stage');
-  if (!stage) return;
-  const r = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--radius-md')) || 0;
-  // The logo and clock sit straight on the photo, with no glass.
-  const path = [...document.querySelectorAll('#grid-stage .panel:not(#panel-logo):not(#panel-clock)')].map(el => {
-    const b = el.getBoundingClientRect();
-    if (!b.width || !b.height) return '';
-    const { left: x, top: y, width: w, height: h } = b, k = Math.min(r, w / 2, h / 2);
-    return `M${x + k},${y}H${x + w - k}A${k},${k} 0 0 1 ${x + w},${y + k}V${y + h - k}A${k},${k} 0 0 1 ${x + w - k},${y + h}`
-      + `H${x + k}A${k},${k} 0 0 1 ${x},${y + h - k}V${y + k}A${k},${k} 0 0 1 ${x + k},${y}Z`;
-  }).join('');
-  stage.style.clipPath = path ? `path('${path}')` : 'inset(50%)';
-}
-function initBlurClip() {
-  if (!document.body.classList.contains('low-power') || !document.body.classList.contains('mode-desktop')) return;
-  _blurClipObserver?.disconnect();
-  _blurClipObserver = new ResizeObserver(() => _clipBlurToPanels());
-  document.querySelectorAll('#grid-stage .panel').forEach(el => _blurClipObserver.observe(el));
-  window.addEventListener('resize', _clipBlurToPanels);
-  _clipBlurToPanels();
+  // Low-power small screens blur the photo itself (see body.low-power).
+  document.documentElement.style.setProperty('--bg-blur', _glassVars(CFG.mobileGlassOpacity).blur);
 }
 
 // ── Text shadow halo (readability backstop over photos) ──────────────
@@ -3359,7 +3323,6 @@ function applyLayout(l) {
     el.style.gridColumn = `${cs}/${ce}`;
     el.style.gridRow = `${rs}/${re}`;
   });
-  if (document.body.classList.contains('low-power')) requestAnimationFrame(_clipBlurToPanels);
 }
 
 // ── Admin drag/resize ─────────────────────────────────────────────
@@ -4034,7 +3997,7 @@ function _updatePhotos(list) {
 }
 function initBg(){
   const stage=document.getElementById('bg-stage');
-  document.querySelectorAll('#bg-stage .bg-slide, #bg-blur-stage .bg-slide').forEach(s=>s.remove());
+  [...stage.querySelectorAll('.bg-slide')].forEach(s=>s.remove());
   activeSlide=null;
   if(bgTimer){clearInterval(bgTimer);bgTimer=null;}
   if(!CFG.bgImages.length) return;
@@ -4065,14 +4028,10 @@ async function showSlide(idx){
     slide.style.setProperty('--kb-dur', `${(Number(CFG.bgInterval) || 22) + 3}s`);
     return slide;
   };
-  const slides = [make()];
-  stage.appendChild(slides[0]);
-  // Low-power desktop: a blurred twin, clipped to the panels, moving in step.
-  const blurStage = document.body.classList.contains('low-power') && document.getElementById('bg-blur-stage');
-  if (blurStage) { slides.push(make()); blurStage.appendChild(slides[1]); }
-  slides.forEach(s => void s.offsetWidth);
-  if(activeSlide){ activeSlide.forEach(old=>{ old.classList.remove('active'); old.classList.add('out'); setTimeout(()=>old.remove(),3000); }); }
-  slides.forEach(s => s.classList.add('active')); activeSlide=slides;
+  const slide = make();
+  stage.appendChild(slide); void slide.offsetWidth;
+  if(activeSlide){ const old=activeSlide; old.classList.remove('active'); old.classList.add('out'); setTimeout(()=>old.remove(),3000); }
+  slide.classList.add('active'); activeSlide=slide;
 }
 
 // ── Weather Config ──────────────────────────────────────────────
