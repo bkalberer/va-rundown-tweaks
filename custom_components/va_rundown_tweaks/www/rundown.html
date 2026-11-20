@@ -368,6 +368,9 @@ body.mode-mobile #wx-cfg-modal { display:none; }
    plain text rather than a fake schedule (see _metroError()). */
 .metro-msg { font-family:var(--font-sans); font-size:var(--t-xs); line-height:1.5;
   color:var(--danger); padding:clamp(6px,.6vw,10px); }
+/* Weather fills a whole column, so its "unavailable" note can be read from
+   the couch rather than sitting as a caption in an empty panel. */
+.wx-msg { font-size:var(--t-base); }
 /* display:block, not a real table: the rows are flex containers, and
    inside an auto-width table they sized to their content instead of the
    panel, which is what pushed the minutes column off the edge at 1280
@@ -4810,7 +4813,10 @@ async function loadWeather(){
   const hasMobile=!!document.getElementById('mob-weather-slide-body');
   if(!el && !hasMobile) return;
   const useEntity = CFG.weatherSource === 'entity';
-  if(useEntity ? !CFG.weatherEntity : !CFG.weatherKey){ renderWeatherDemo(el); return; }
+  if(useEntity ? !CFG.weatherEntity : !CFG.weatherKey){
+    _weatherUnavailable(el, 'Weather not configured — add a Pirate Weather key or weather entity in Settings.');
+    return;
+  }
   try{
     let data;
     if (useEntity) {
@@ -4826,14 +4832,16 @@ async function loadWeather(){
     _showWeather(el, hasMobile, data, null);
   } catch (err) {
     console.warn('Weather load failed:', err);
-    // A recent real forecast, labelled with its age, beats demo numbers.
+    // A recent real forecast, labelled with its age, is still useful.
+    // Anything older says so plainly: a wrong temperature is worse than none.
     const cached = _cacheGetWithTs(WX_CACHE_KEY);
     if (cached && cached.data && Date.now() - cached.ts < WX_CACHE_MAX_AGE_MS) {
       _lastWx = cached.data;
       _showWeather(el, hasMobile, cached.data, cached.ts);
     } else {
-      setAsOf('weather', null);
-      renderWeatherDemo(el);
+      const src = useEntity ? 'read the weather entity' : 'reach Pirate Weather';
+      const last = cached && cached.ts ? ` Last update ${_asOfText(cached.ts).replace(/^as of /, '')}.` : '';
+      _weatherUnavailable(el, `Weather unavailable — could not ${src}. Retrying every 5 minutes.${last}`);
     }
   }
 }
@@ -4846,29 +4854,24 @@ function _showWeather(el, hasMobile, data, staleTs){
   if (hasMobile) renderWeatherTopHourly(data);
   setAsOf('weather', staleTs);
 }
-function renderWeatherDemo(el){
-  setModuleError('weather', true); // unconfigured or failed: demo data only
-  const demoData = {
-    currently:{temperature:74,summary:'Partly Cloudy',icon:'partly-cloudy-day',windSpeed:8,windBearing:270,apparentTemperature:73,humidity:0.48,precipProbability:0.05},
-    hourly:{data:Array.from({length:40}, (_,i)=>({
-      time:Date.now()/1000 + i*3600, 
-      temperature:74 - Math.floor(i/2), 
-      summary: i < 12 ? 'Partly Cloudy' : i < 24 ? 'Cloudy' : 'Overcast',
-      icon:['clear-day','partly-cloudy-day','cloudy','rain'][i%4], 
-      precipProbability: (i%10)/100
-    }))},
-    daily:{data:[
-      {time:Date.now()/1000, icon:'partly-cloudy-day', temperatureHigh:83, temperatureLow:52, moonPhase:0.5, sunriseTime:Date.now()/1000 + 14400, sunsetTime:Date.now()/1000 + 57600},
-      {time:Date.now()/1000+86400,icon:'clear-day',temperatureHigh:88,temperatureLow:61,precipProbability:.02},
-      {time:Date.now()/1000+172800,icon:'rain',temperatureHigh:72,temperatureLow:58,precipProbability:.70},
-      {time:Date.now()/1000+259200,icon:'partly-cloudy-day',temperatureHigh:78,temperatureLow:55,precipProbability:.10},
-      {time:Date.now()/1000+345600,icon:'clear-day',temperatureHigh:85,temperatureLow:59,precipProbability:.02},
-    ]}
-  };
-  _lastWx = demoData;
-  renderRcWeather(demoData);
-  if (el) renderWeather(el, demoData);
-  if (document.getElementById('mob-weather-slide-body')) renderWeatherTopHourly(demoData);
+// No demo/placeholder forecast, for the same reason as Metro (see
+// _metroError()): a plausible-looking temperature that isn't today's is
+// worse than an honest "unavailable".
+function _weatherUnavailable(el, msg){
+  setModuleError('weather', true);
+  setAsOf('weather', null);
+  _lastWx = null;
+  _wxCycleToken++; // stop a sub-cycle that is showing the old forecast
+  if (_wxRotInt) { clearInterval(_wxRotInt); _wxRotInt = null; }
+  // The indoor reading comes from Home Assistant, not the forecast, so it stays.
+  const html = `<div class="metro-msg wx-msg">${msg}</div><div class="wx-thermo-slot">${thermostatBlockHTML()}</div>`;
+  if (el) el.innerHTML = html;
+  const mob = document.getElementById('mob-weather-slide-body');
+  if (mob) mob.innerHTML = html;
+  const bbIcon = document.getElementById('bb-wx-icon'), bbTemp = document.getElementById('bb-wx-temp');
+  if (bbIcon) bbIcon.innerHTML = '';
+  if (bbTemp) bbTemp.textContent = '--°';
+  renderRcWeather({});
 }
 
 function getPeriodName(ts) {
@@ -5623,6 +5626,7 @@ function renderWeatherTopHourly(d) {
 // moment Weather becomes the current slide. Refreshes top/hourly and
 // (re)starts the product walk-through from the beginning.
 function startWeatherVisit(d) {
+  if (!d || !d.currently) return; // unavailable: _weatherUnavailable() already left a message
   renderWeatherTopHourly(d);
   if (isIntelliStar()) runIntelliStarCycle(d);
   else runWeatherSubCycle(d);
