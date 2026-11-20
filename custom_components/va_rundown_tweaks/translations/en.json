@@ -150,6 +150,7 @@
               "h2": "Tomorrow morning",
               "h3": "Tomorrow night",
               "daily": "5-day forecast",
+              "almanac": "Almanac",
               "moon": "Moon phase",
               "sun": "Sunrise / sunset"
             }
@@ -587,6 +588,7 @@
         "h2": "Tomorrow morning",
         "h3": "Tomorrow night",
         "daily": "5-day forecast",
+        "almanac": "Almanac",
         "moon": "Moon phase",
         "sun": "Sunrise / sunset"
       }

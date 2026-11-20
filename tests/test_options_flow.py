@@ -57,11 +57,3 @@ async def test_now_playing_music_assistant(hass: HomeAssistant):
     )
     assert entry.options["nowplaying_source"] == "music_assistant"
     assert entry.options["nowplaying_entities"] == ["media_player.kitchen"]
-
-
-async def test_weather_step_opens_with_retired_almanac_saved(hass: HomeAssistant):
-    _, flow_id = await _open(hass, {"use_24h": False, "wx_slides_enabled": ["h1", "almanac"]})
-    result = await hass.config_entries.options.async_configure(flow_id, {"next_step_id": "weather"})
-    assert result["step_id"] == "weather"
-    enabled = next(k for k in result["data_schema"].schema if k.schema == "wx_slides_enabled")
-    assert enabled.default() == ["h1"]

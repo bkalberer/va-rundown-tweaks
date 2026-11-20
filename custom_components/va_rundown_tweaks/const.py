@@ -204,6 +204,7 @@ WX_SLIDES: dict[str, str] = {
     "h2": "Tomorrow Morning",
     "h3": "Tomorrow Night",
     "daily": "5-Day Forecast",
+    "almanac": "Almanac",
     "moon": "Moon Phase",
     "sun": "Sunrise/Sunset",
 }
@@ -239,6 +240,7 @@ DEFAULT_WX_SLIDE_TIMES: dict[str, int] = {
     "h2": 10,
     "h3": 10,
     "daily": 15,
+    "almanac": 10,
     "moon": 10,
     "sun": 10,
 }
@@ -358,6 +360,7 @@ WS_FETCH: Final = f"{DOMAIN}/fetch"
 WS_WMATA: Final = f"{DOMAIN}/wmata"
 WS_ESV: Final = f"{DOMAIN}/esv"
 WS_LASTFM: Final = f"{DOMAIN}/lastfm"
+WS_ALMANAC: Final = f"{DOMAIN}/almanac"
 WS_SUBSCRIBE_CONFIG: Final = f"{DOMAIN}/subscribe_config"
 
 # Sent to open pages when the options change (see __init__.py).

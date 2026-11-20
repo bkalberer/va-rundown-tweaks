@@ -67,11 +67,3 @@ def test_frontend_version_follows_www():
 
 def test_disabled_page_checks_back():
     assert "http-equiv='refresh'" in DISABLED_PAGE
-
-
-def test_retired_almanac_slide_is_dropped():
-    # The Almanac showed invented record highs/lows; saved options may still name it.
-    cfg = _page({"wx_slides_enabled": ["h1", "almanac"], "wx_slide_order": ["almanac", "h1"]})
-    ids = [s["id"] for s in cfg["wxSlides"]]
-    assert "almanac" not in ids
-    assert ids[0] == "h1"
