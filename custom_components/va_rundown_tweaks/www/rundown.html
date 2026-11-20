@@ -202,6 +202,15 @@ body.mode-mobile #wx-cfg-modal { display:none; }
   backdrop-filter: blur(var(--glass-blur,20px));
   -webkit-backdrop-filter: blur(var(--glass-blur,20px));
 }
+/* Low-power screens (see detectLowPower()): blurring the drifting photo
+   behind every panel is by far the heaviest thing this page draws, so
+   those screens get a flat, darker tint instead, and the weather icons
+   hold still. */
+body.low-power .panel, body.low-power #mob-app .mob-slide {
+  backdrop-filter:none; -webkit-backdrop-filter:none;
+  background: linear-gradient(rgba(6,7,9,.55), rgba(6,7,9,.55)), var(--surface);
+}
+body.low-power .wx-svg * { animation:none !important; }
 /* Text-legibility halo — a photo background can land anywhere from
    bright snow to a dark night sky behind any given panel, and no single
    flat text color can guarantee contrast against all of them (verified:
@@ -592,8 +601,10 @@ body.mode-mobile #wx-cfg-modal { display:none; }
 .np-artist { font-family: var(--font-sans); font-weight: 500; font-size: var(--t-body); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-album  { font-family: var(--font-sans); font-weight: 400; font-size: var(--t-meta); color: var(--text-faint); font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-viz { display: flex; align-items: flex-end; gap: 2px; height: 10px; margin-top: 4px; }
-.np-viz-bar { width: 2px; background: var(--good); border-radius: 1px; animation: np-dance 0.7s ease-in-out infinite alternate; }
-@keyframes np-dance { from { height: 2px; } to { height: 10px; } }
+/* Scaled rather than resized: animating height re-laid out the page every
+   frame, which low-power screens felt across every other animation. */
+.np-viz-bar { width: 2px; height: 10px; background: var(--good); border-radius: 1px; transform-origin: bottom; animation: np-dance 0.7s ease-in-out infinite alternate; }
+@keyframes np-dance { from { transform: scaleY(.2); } to { transform: scaleY(1); } }
 
 /* ── HA Alerts — shares its slot with Now Playing, see DEF_LAYOUT.haalerts
    and _updateAlertsVisibility(). Two variants: a persistent door warning
@@ -927,9 +938,9 @@ body.admin #add-widget-menu.open { display:block; animation: awm-pop .16s cubic-
 .sotd-text.sotd-small { font-size:var(--t-body); line-height:1.5; }
 
 #todo-body { flex:1; display:flex; flex-direction:column; min-height:0; overflow:hidden; gap:0; position: relative; }
-#todo-scroll-track { width: calc(100% - 6px); /* Make space for scrollbar */ }
+#todo-scroll-track { width: calc(100% - 6px); /* Make space for scrollbar */ will-change: transform; }
 .todo-scrollbar { position: absolute; right: 0; top: 6px; bottom: 6px; width: 2px; background: rgba(255,255,255,0.05); border-radius: 1px; opacity: 0; transition: opacity var(--ease); pointer-events: none; z-index: 10; }
-.todo-scroll-thumb { position: absolute; top: 0; width: 100%; background: rgba(255,255,255,0.22); border-radius: 1px; min-height: 14px; transition: top 0.05s linear; }
+.todo-scroll-thumb { position: absolute; top: 0; width: 100%; background: rgba(255,255,255,0.22); border-radius: 1px; min-height: 14px; will-change: transform; }
 .todo-list-head {
   font-family:var(--font-sans); font-size:var(--t-xs); font-weight:700;
   letter-spacing:.1em; text-transform:uppercase; color:var(--text-faint);
@@ -1461,7 +1472,7 @@ body.theme-is #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:none
 #mob-app #mob-todo-body { flex:1; display:flex; flex-direction:column; min-height:0; overflow:hidden; gap:0; position:relative; }
 #mob-app #todo-scroll-track { width:calc(100% - 8px); }
 #mob-app .todo-scrollbar { position:absolute; right:0; top:4px; bottom:4px; width:2px; background:rgba(255,255,255,.05); border-radius:1px; opacity:0; transition:opacity var(--ease); }
-#mob-app .todo-scroll-thumb { position:absolute; top:0; width:100%; background:rgba(255,255,255,.22); border-radius:1px; min-height:16px; transition:top .05s linear; }
+#mob-app .todo-scroll-thumb { position:absolute; top:0; width:100%; background:rgba(255,255,255,.22); border-radius:1px; min-height:16px; will-change:transform; }
 #mob-app .todo-list-head { font-family:var(--font-sans); font-size:var(--t-label); font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--text-faint); padding:clamp(4px,.8vh,8px) 0; border-bottom:1px solid var(--rule); margin-bottom:clamp(4px,.6vh,7px); flex-shrink:0; }
 #mob-app .todo-item { display:flex; align-items:flex-start; gap:10px; padding:clamp(5px,.9vh,9px) 0; border-bottom:1px solid var(--divider); flex-shrink:0; }
 #mob-app .todo-item:last-child { border-bottom:none; }
@@ -1488,7 +1499,7 @@ body.theme-is #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:none
 #mob-app .np-artist { font-family:var(--font-sans); font-weight:500; font-size:var(--t-lg); color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #mob-app .np-album { font-family:var(--font-sans); font-size:var(--t-base); color:var(--text-faint); font-style:italic; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #mob-app .np-viz { display:flex; align-items:flex-end; gap:3px; height:16px; margin-top:6px; }
-#mob-app .np-viz-bar { width:3px; background:var(--good); border-radius:1px; animation:np-dance .7s ease-in-out infinite alternate; }
+#mob-app .np-viz-bar { width:3px; height:10px; background:var(--good); border-radius:1px; animation:np-dance .7s ease-in-out infinite alternate; }
 
 /* ── HA Alerts module (reuses the .ha-alert-* classes above; same
    share-a-slot relationship with Now Playing as the desktop panels —
@@ -2645,6 +2656,18 @@ function loadFonts() {
 // A phone held upright is tall but narrow; the 16-column grid is unreadable
 // there, so a narrow screen gets the small-screen cycle too.
 const NARROW_SCREEN_PX = 700;
+// Low-power screens (Echo Shows, old tablets) get the cheaper look above.
+// Auto-detected from the device's RAM and cores; a screen can be forced
+// either way with ?lowpower=1 or ?lowpower=0 once, which it remembers.
+function detectLowPower() {
+  const q = new URLSearchParams(location.search).get('lowpower');
+  if (q === '1' || q === '0') _storageSet('rundown_low_power', q);
+  const saved = _storageGet('rundown_low_power');
+  if (saved === '1' || saved === '0') return saved === '1';
+  const mem = navigator.deviceMemory, cores = navigator.hardwareConcurrency;
+  return (mem != null && mem <= 2) || (cores != null && cores <= 4);
+}
+
 function detectMode() {
   const short = window.innerHeight <= (CFG.mobileBreakpoint || 600);
   const narrow = window.innerWidth < NARROW_SCREEN_PX;
@@ -2988,6 +3011,7 @@ async function boot() {
 
   const mode = detectMode();
   document.body.classList.add('mode-' + mode);
+  document.body.classList.toggle('low-power', detectLowPower());
 
   applyTextScale(CFG.textScale);
   applyTextShadow(CFG.textShadowEnabled);
@@ -3869,10 +3893,15 @@ function renderTodo(el, tasks) {
 }
 
 // ── To Do Auto-Scroll ─────────────────────────────────────────────
-let _todoAutoScrollRAF = null;
-
+// Pause at the top, scroll down at a steady pace, pause at the bottom,
+// ease back up, repeat. Built as one looping Web Animation per element
+// (the list and its scrollbar thumb), so the browser's compositor runs it
+// with no JavaScript per frame; the old requestAnimationFrame loop kept
+// the main thread busy 60 times a second, which low-power screens felt.
+// Each body (desktop panel, small-screen slide) keeps its own animations.
 function startTodoAutoScroll(bodyEl) {
-  if (_todoAutoScrollRAF) { cancelAnimationFrame(_todoAutoScrollRAF); _todoAutoScrollRAF = null; }
+  (bodyEl._scrollAnims || []).forEach(a => a.cancel());
+  bodyEl._scrollAnims = [];
 
   const track    = bodyEl.querySelector('#todo-scroll-track');
   const scrollbar = bodyEl.querySelector('#todo-scrollbar');
@@ -3889,8 +3918,8 @@ function startTodoAutoScroll(bodyEl) {
   }
 
   const maxScroll = trackH - bodyH;
-  const thumbTrackH = bodyH - Math.max(14, (bodyH / trackH) * bodyH);
   const thumbH = Math.max(14, (bodyH / trackH) * bodyH);
+  const thumbTrackH = bodyH - thumbH;
   thumb.style.height  = `${thumbH}px`;
   scrollbar.style.opacity = '1';
 
@@ -3901,72 +3930,20 @@ function startTodoAutoScroll(bodyEl) {
   const PAUSE_MS            = 2800;
   const RETURN_DURATION_MS  = 700;
 
-  let scrollY     = 0;
-  let lastTime    = null;
-  // Start with the top pause, so the list is read from its first item
-  // before it begins to move.
-  let phase       = 'pauseTop';
-  let phaseStart  = null;
-  let returnFromY = 0;
-
-  function easeInOut(t) { return t < 0.5 ? 2*t*t : -1+(4-2*t)*t; }
-
-  function applyScroll(y) {
-    track.style.transform = `translateY(-${y}px)`;
-    thumb.style.top       = `${(y / maxScroll) * thumbTrackH}px`;
-  }
-
-  applyScroll(0);
-
-  function step(now) {
-    if (lastTime === null) { lastTime = now; phaseStart = now; }
-    const dt = Math.min((now - lastTime) / 1000, 0.1); 
-    lastTime = now;
-
-    if (phase === 'scroll') {
-      scrollY += PX_PER_SEC * dt;
-      if (scrollY >= maxScroll) {
-        scrollY = maxScroll;
-        phase = 'pauseBottom';
-        phaseStart = now;
-      }
-      applyScroll(scrollY);
-
-    } else if (phase === 'pauseBottom') {
-      if (now - phaseStart >= PAUSE_MS) {
-        phase = 'return';
-        phaseStart  = now;
-        returnFromY = scrollY;
-        lastTime    = now;
-      }
-
-    } else if (phase === 'return') {
-      const elapsed = now - phaseStart;
-      const t = Math.min(1, elapsed / RETURN_DURATION_MS);
-      scrollY = returnFromY * (1 - easeInOut(t));
-      if (t >= 1) {
-        scrollY    = 0;
-        // Pause at the top too, same duration as the bottom pause,
-        // instead of snapping straight back into the next scroll-down —
-        // gives a reader who just glanced up a moment to actually read
-        // the first item before it starts moving again.
-        phase      = 'pauseTop';
-        phaseStart = now;
-        lastTime   = now;
-      }
-      applyScroll(scrollY);
-
-    } else if (phase === 'pauseTop') {
-      if (now - phaseStart >= PAUSE_MS) {
-        phase    = 'scroll';
-        lastTime = now;
-      }
-    }
-
-    _todoAutoScrollRAF = requestAnimationFrame(step);
-  }
-
-  _todoAutoScrollRAF = requestAnimationFrame(step);
+  const scrollMs = maxScroll / PX_PER_SEC * 1000;
+  const total = PAUSE_MS + scrollMs + PAUSE_MS + RETURN_DURATION_MS;
+  // Starts with the top pause, so the list is read from its first item
+  // before it begins to move; the top pause after each return gives a
+  // reader who just glanced up a moment to read the first item too.
+  const at = ms => ms / total;
+  const loop = (el, dist) => el.animate([
+    { offset: 0,                                  transform: 'translateY(0)' },
+    { offset: at(PAUSE_MS),                       transform: 'translateY(0)', easing: 'linear' },
+    { offset: at(PAUSE_MS + scrollMs),            transform: `translateY(${dist}px)` },
+    { offset: at(2 * PAUSE_MS + scrollMs),        transform: `translateY(${dist}px)`, easing: 'ease-in-out' },
+    { offset: 1,                                  transform: 'translateY(0)' },
+  ], { duration: total, iterations: Infinity });
+  bodyEl._scrollAnims = [loop(track, -maxScroll), loop(thumb, thumbTrackH)];
 }
 
 // ── Clock ─────────────────────────────────────────────────────────
@@ -6482,9 +6459,12 @@ async function loadTicker(){
 }
 
 // Desktop's ticker bar and mobile's bottom-bar ticker are different
-// widths, so each gets its own independent scroll position/RAF loop —
+// widths, so each gets its own independent scroll position and animation,
 // but both are fed the same fetched items from one loadTicker() call.
-window._tickRAFs = window._tickRAFs || {};
+// Each is a looping Web Animation run by the compositor: the old
+// per-frame loop re-measured the track (a forced layout) every frame, and
+// moved slower on screens that couldn't keep up with 60 fps.
+window._tickAnims = window._tickAnims || {};
 function _startOneTicker(trackId, items){
   const track = document.getElementById(trackId);
   if (!track) return;
@@ -6498,18 +6478,20 @@ function _startOneTicker(trackId, items){
     </span>
   `).join('');
 
-  let tickX = 0;
-  if (window._tickRAFs[trackId]) cancelAnimationFrame(window._tickRAFs[trackId]);
-  const full = () => track.scrollWidth / 3;
-
-  function step(){
-    tickX += (CFG.tickerSpeed || 0.55);
-    if (tickX >= full()) tickX = 0;
-    track.style.transform = `translateX(-${tickX}px)`;
-    window._tickRAFs[trackId] = requestAnimationFrame(step);
-  }
-
-  step();
+  const run = () => {
+    window._tickAnims[trackId]?.cancel();
+    // The items are repeated three times, so sliding by one set and
+    // starting over is seamless.
+    const dist = track.scrollWidth / 3;
+    if (!dist) return; // this layout's ticker is hidden
+    const pxPerSec = (CFG.tickerSpeed || 0.55) * 60;
+    window._tickAnims[trackId] = track.animate(
+      [{ transform: 'translateX(0)' }, { transform: `translateX(-${dist}px)` }],
+      { duration: dist / pxPerSec * 1000, iterations: Infinity });
+  };
+  run();
+  // Widths change once the web fonts arrive; measure again then.
+  document.fonts?.ready.then(run);
 }
 function startTicker(items){
   _startOneTicker('tick-track', items);
