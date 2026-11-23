@@ -5627,7 +5627,26 @@ function _metroError(msg){
 
 // The key stays in Home Assistant; the page only learns it is set.
 function _metroConfigured(){ return (!!CFG.wmataConfigured || !!CFG.wmataKey) && CFG.stations.length > 0; }
+// A phone or tablet that wakes from sleep runs the overdue poll before
+// Home Assistant's socket has reconnected, so one failed fetch is usually
+// the connection catching up, not WMATA being down. Retry quickly and only
+// say "unavailable" once failures have lasted METRO_FAIL_GRACE_MS.
+const METRO_RETRY_MS = 5*1000;
+const METRO_FAIL_GRACE_MS = 30*1000;
+// Times older than this are no longer worth showing while we retry.
+const METRO_STALE_MS = 60*1000;
+// A socket that died in the background can leave a request unanswered
+// until the browser notices; give up on it rather than wait.
+const METRO_WS_TIMEOUT_MS = 15*1000;
+let _metroLastOk = 0, _metroFailSince = 0, _metroRetryTimer = null;
+function _metroWS(msg){
+  return Promise.race([
+    haWS(msg),
+    sleep(METRO_WS_TIMEOUT_MS).then(()=>{ throw {code:'timeout', message:'No answer from Home Assistant'}; }),
+  ]);
+}
 async function loadMetro(){
+  clearTimeout(_metroRetryTimer); _metroRetryTimer = null;
   if(!_metroConfigured()){
     _metroError('Metro not configured — add a WMATA API key and station codes in Settings.');
     return;
@@ -5636,7 +5655,7 @@ async function loadMetro(){
     // Fetched by Home Assistant (va_rundown_tweaks/wmata) rather than the
     // browser: some TV browsers can't reach api.wmata.com, and HA caches
     // responses so several screens share one request.
-    const wmata=(kind,station)=>haWS({type:'va_rundown_tweaks/wmata',kind,...(station?{station}:{})});
+    const wmata=(kind,station)=>_metroWS({type:'va_rundown_tweaks/wmata',kind,...(station?{station}:{})});
     // Predictions are the load-bearing request: a failure has to throw
     // rather than fall through as an empty Trains array, otherwise a dead
     // key or an outage renders as a station with no trains — which reads
@@ -5648,10 +5667,20 @@ async function loadMetro(){
     ]);
     const names={};(stns.Stations||[]).forEach(s=>names[s.Code]=s.Name);
     setModuleError('metro', false);
+    _metroLastOk = Date.now(); _metroFailSince = 0;
     _metroTargets().forEach(el=>updateMetroDOM(el,preds,names,incs.Incidents||[]));
   } catch (err) {
     console.error('Metro load failed:', err);
-    _metroError('Train times unavailable — could not reach WMATA.');
+    const now = Date.now();
+    if (!_metroFailSince) _metroFailSince = now;
+    if (now - _metroFailSince >= METRO_FAIL_GRACE_MS) {
+      _metroError('Train times unavailable — could not reach WMATA.');
+      return; // the regular 30s poll keeps trying
+    }
+    if (now - _metroLastOk > METRO_STALE_MS) {
+      _metroTargets().forEach(el=>{ el.innerHTML = '<div class="metro-msg">Updating train times…</div>'; });
+    }
+    _metroRetryTimer = setTimeout(loadMetro, METRO_RETRY_MS);
   }
 }
 
