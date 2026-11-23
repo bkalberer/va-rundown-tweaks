@@ -59,6 +59,7 @@ from .const import (
     CONF_MOBILE_DURATIONS,
     CONF_MOBILE_HIDE_ERRORS,
     CONF_BAR_THERMOSTAT,
+    CONF_LOW_POWER_WX_ANIM,
     BAR_THERMOSTAT_MODES,
     CONF_MOBILE_MODULES,
     CONF_MOBILE_ORDER,
@@ -804,6 +805,7 @@ class RundownOptionsFlow(OptionsFlow):
             vol.Required(CONF_BAR_THERMOSTAT, default=o[CONF_BAR_THERMOSTAT]): _select(
                 BAR_THERMOSTAT_MODES, "bar_thermostat"
             ),
+            vol.Required(CONF_LOW_POWER_WX_ANIM, default=o[CONF_LOW_POWER_WX_ANIM]): sel.BooleanSelector(),
         }
         # Sections are listed in their current rotation order.
         for module in order:
@@ -837,6 +839,7 @@ class RundownOptionsFlow(OptionsFlow):
             o[CONF_MOBILE_DURATIONS] = {m: int(data[f"slide_{m}"]["duration"]) for m in MOBILE_MODULES}
             o[CONF_MOBILE_HIDE_ERRORS] = data[CONF_MOBILE_HIDE_ERRORS]
             o[CONF_BAR_THERMOSTAT] = data[CONF_BAR_THERMOSTAT]
+            o[CONF_LOW_POWER_WX_ANIM] = data[CONF_LOW_POWER_WX_ANIM]
 
         return await self._async_form(
             "content_small_screen", schema, user_input, apply, validate, back=self.async_step_content

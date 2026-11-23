@@ -148,6 +148,7 @@ CONF_MOBILE_DURATIONS = "mobile_durations"
 CONF_MOBILE_ORDER = "mobile_order"
 CONF_MOBILE_HIDE_ERRORS = "mobile_hide_errors"
 CONF_BAR_THERMOSTAT = "bar_thermostat"
+CONF_LOW_POWER_WX_ANIM = "low_power_wx_anim"
 
 # View Assist / frontend integration
 CONF_REGISTER_PANEL = "register_panel"
@@ -318,6 +319,7 @@ DEFAULTS: dict[str, Any] = {
     CONF_MOBILE_DURATIONS: DEFAULT_MOBILE_DURATIONS,
     CONF_MOBILE_HIDE_ERRORS: True,
     CONF_BAR_THERMOSTAT: "beside",
+    CONF_LOW_POWER_WX_ANIM: False,
     CONF_REGISTER_PANEL: True,
     CONF_PANEL_TITLE: "Rundown Tweaks",
     CONF_PANEL_ICON: "mdi:view-dashboard-variant",

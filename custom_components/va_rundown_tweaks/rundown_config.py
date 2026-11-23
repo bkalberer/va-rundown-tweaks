@@ -49,6 +49,7 @@ from .const import (
     CONF_MOBILE_DURATIONS,
     CONF_MOBILE_HIDE_ERRORS,
     CONF_BAR_THERMOSTAT,
+    CONF_LOW_POWER_WX_ANIM,
     BAR_THERMOSTAT_MODES,
     CONF_MOBILE_MODULES,
     CONF_MOBILE_ORDER,
@@ -401,6 +402,7 @@ def build_page_config(
         },
         "mobileHideErrors": bool(o[CONF_MOBILE_HIDE_ERRORS]),
         "barThermostat": o[CONF_BAR_THERMOSTAT] if o[CONF_BAR_THERMOSTAT] in BAR_THERMOSTAT_MODES else "beside",
+        "lowPowerWxAnim": bool(o[CONF_LOW_POWER_WX_ANIM]),
     }
     cfg["configHash"] = config_hash(cfg)
     return cfg

@@ -418,11 +418,13 @@
         "description": "Choose which sections rotate, their order (position 1 goes first) and how long each stays up. The progress dots show only the sections currently in the rotation.",
         "data": {
           "mobile_hide_errors": "Hide sections with errors",
-          "bar_thermostat": "Thermostat in the bottom bar"
+          "bar_thermostat": "Thermostat in the bottom bar",
+          "low_power_wx_anim": "Animate weather icons on low-power screens"
         },
         "data_description": {
           "mobile_hide_errors": "Skip Weather, Agenda, Metro or To Do while their data fails to load or they are not configured. They rejoin the rotation once they load again.",
-          "bar_thermostat": "Shows the indoor temperature from the thermostat entity, colored by whether it is heating or cooling."
+          "bar_thermostat": "Shows the indoor temperature from the thermostat entity, colored by whether it is heating or cooling.",
+          "low_power_wx_anim": "Low-power screens (Echo Shows, older tablets) hold the weather icons still to save effort. Turn this on to let them move anyway."
         },
         "sections": {
           "slide_clock": {

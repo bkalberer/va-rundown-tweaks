@@ -208,10 +208,11 @@ body.mode-mobile #wx-cfg-modal { display:none; }
    heaviest thing this page draws. The small-screen layout is glass edge
    to edge, so those screens blur the photo itself instead: a filter on
    the still .bg-img inside each moving slide, which the compositor then
-   moves as a ready-made picture. The weather icons also hold still. */
+   moves as a ready-made picture. The weather icons also hold still,
+   unless the "Animate weather icons on low-power screens" option is on. */
 body.low-power #mob-app .mob-slide { backdrop-filter:none; -webkit-backdrop-filter:none; }
 body.low-power #bg-stage .bg-img { filter: blur(var(--bg-blur, 20px)); }
-body.low-power .wx-svg * { animation:none !important; }
+body.low-power:not(.wx-anim) .wx-svg * { animation:none !important; }
 /* Text-legibility halo — a photo background can land anywhere from
    bright snow to a dark night sky behind any given panel, and no single
    flat text color can guarantee contrast against all of them (verified:
@@ -2177,6 +2178,7 @@ let CFG = {
   mobileDurations: { clock:8, weather:0, agenda:12, metro:10, todo:10, scripture:11, nowplaying:10, haalerts:0 },
   mobileHideErrors: true,
   barThermostat: 'beside',
+  lowPowerWxAnim: false,
 };
 
 // ── Layout ───────────────────────────────────────────────────────
@@ -3014,6 +3016,7 @@ async function boot() {
   const mode = detectMode();
   document.body.classList.add('mode-' + mode);
   document.body.classList.toggle('low-power', mode === 'mobile' && detectLowPower());
+  document.body.classList.toggle('wx-anim', !!CFG.lowPowerWxAnim);
 
   applyTextScale(CFG.textScale);
   applyTextShadow(CFG.textShadowEnabled);
@@ -6636,6 +6639,7 @@ function mergeCfg(d) {
   if (d.mobileDurations && typeof d.mobileDurations === 'object') CFG.mobileDurations = { ...CFG.mobileDurations, ...d.mobileDurations };
   if (d.mobileHideErrors != null) CFG.mobileHideErrors = !!d.mobileHideErrors;
   if (d.barThermostat)            CFG.barThermostat = String(d.barThermostat);
+  if (d.lowPowerWxAnim != null)   CFG.lowPowerWxAnim = !!d.lowPowerWxAnim;
 
   if (Array.isArray(d.hiddenWidgets)) HIDDEN_WIDGETS = [...d.hiddenWidgets];
   if (Array.isArray(d.bgImages))      CFG.bgImages = [...d.bgImages];
