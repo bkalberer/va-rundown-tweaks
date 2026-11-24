@@ -607,6 +607,22 @@ body.low-power:not(.wx-anim) .wx-svg * { animation:none !important; }
    frame, which low-power screens felt across every other animation. */
 .np-viz-bar { width: 2px; height: 10px; background: var(--good); border-radius: 1px; transform-origin: bottom; animation: np-dance 0.7s ease-in-out infinite alternate; }
 @keyframes np-dance { from { transform: scaleY(.2); } to { transform: scaleY(1); } }
+/* A title, artist or album too long for its line scrolls sideways to show
+   the rest (see _npMarquee()); a line that fits never moves. The text sits
+   in a plain inline span so the ellipsis still works when nothing moves
+   (reduced motion, or before the first measure); only a moving line makes
+   it a box that can slide. The line reaches --mq-in to the left, into the
+   gap beside the record, so the left fade lands in the gap and not on the
+   first letter. ID-qualified twin: #mob-app's line rules set the ellipsis,
+   and an ellipsis would hide the whole sliding box. */
+.np-mq { --mq-in: 12px; --mq-out: 28px; }
+.np-mq.is-marquee, #mob-app .np-mq.is-marquee {
+  text-overflow: clip;
+  margin-left: calc(-1 * var(--mq-in)); padding-left: var(--mq-in);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--mq-in), #000 calc(100% - var(--mq-out)), transparent);
+          mask-image: linear-gradient(to right, transparent, #000 var(--mq-in), #000 calc(100% - var(--mq-out)), transparent);
+}
+.np-mq.is-marquee .np-mq-in { display: inline-block; will-change: transform; }
 
 /* ── HA Alerts — shares its slot with Now Playing, see DEF_LAYOUT.haalerts
    and _updateAlertsVisibility(). Two variants: a persistent door warning
@@ -1493,7 +1509,10 @@ body.theme-is #mob-app .mob-slide[data-mod="weather"] .mc-heading { display:none
 
 /* ── Now Playing module ─────────────────────────────────────────────── */
 #mob-app .mc-nowplaying { flex:1; display:flex; align-items:center; }
-#mob-app .np-container { display:flex; align-items:center; gap:clamp(16px,2.4vw,28px); }
+/* The container is the lone item of a row: without a width it sizes to
+   its text, so a long title ran off the card instead of being cut off
+   (or scrolled, see _npMarquee()). */
+#mob-app .np-container { display:flex; align-items:center; gap:clamp(16px,2.4vw,28px); width:100%; min-width:0; }
 #mob-app .np-record { width:clamp(90px,16vh,140px); height:clamp(90px,16vh,140px); box-shadow:0 6px 20px rgba(0,0,0,.6); }
 #mob-app .np-record::before { content:''; position:absolute; top:50%; left:50%; width:6px; height:6px; background:var(--ink); border-radius:50%; transform:translate(-50%,-50%); z-index:2; border:1px solid rgba(255,255,255,.1); }
 #mob-app .np-info { flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; }
@@ -4140,6 +4159,63 @@ let _lastNpTrack = '';
 // gets a turn in the rotation at all — same rule the desktop grid uses
 // to hide the whole panel when nothing's playing.
 let _npActive = false;
+
+// ── Now Playing marquee ──────────────────────────────────────────
+// A line whose text doesn't fit pauses, slides left until its end shows,
+// pauses again and eases back: the same shape as the To Do auto-scroll,
+// as one looping Web Animation per line so the compositor runs it with
+// no JavaScript per frame. The pace is fixed in px/s, so a slightly long
+// title and a very long one move at the same reading speed.
+// Low-power screens keep it, like the news ticker, which also runs at
+// full speed there: moving one line of text is cheap once those screens
+// have dropped the backdrop blur. Reduced motion gets the ellipsis.
+const NP_MQ_PX_PER_SEC = 35;
+const NP_MQ_PAUSE_MS = 2500;
+const NP_MQ_RETURN_MS = 700;
+const _npReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+function _npMarquee(line) {
+  const inner = line.querySelector('.np-mq-in');
+  if (!inner) return;
+  // Measure as a plain line; the sliding state widens the padding.
+  const wasOn = line.classList.contains('is-marquee');
+  line.classList.remove('is-marquee');
+  const over = line.clientWidth ? line.scrollWidth - line.clientWidth : 0;
+  // Slide far enough for the last letter to clear the right-hand fade.
+  const dist = over > 1 && !_npReducedMotion?.matches
+    ? Math.ceil(over + (parseFloat(getComputedStyle(line).getPropertyValue('--mq-out')) || 0))
+    : 0;
+  if (dist && dist === line._mqDist && wasOn) { line.classList.add('is-marquee'); return; }
+  line._mqAnim?.cancel();
+  line._mqAnim = null;
+  line._mqDist = dist;
+  if (!dist) return;
+  line.classList.add('is-marquee');
+  const scrollMs = dist / NP_MQ_PX_PER_SEC * 1000;
+  const total = NP_MQ_PAUSE_MS + scrollMs + NP_MQ_PAUSE_MS + NP_MQ_RETURN_MS;
+  const at = ms => ms / total;
+  line._mqAnim = inner.animate([
+    { offset: 0,                                    transform: 'translateX(0)' },
+    { offset: at(NP_MQ_PAUSE_MS),                   transform: 'translateX(0)', easing: 'linear' },
+    { offset: at(NP_MQ_PAUSE_MS + scrollMs),        transform: `translateX(-${dist}px)` },
+    { offset: at(2 * NP_MQ_PAUSE_MS + scrollMs),    transform: `translateX(-${dist}px)`, easing: 'ease-in-out' },
+    { offset: 1,                                    transform: 'translateX(0)' },
+  ], { duration: total, iterations: Infinity });
+}
+// Measured whenever a line changes size: its first layout, a hidden
+// panel shown again, a resize or rotation. The fonts arriving change
+// the text's width but not the line's, so they get a pass of their own.
+const _npMqObserver = window.ResizeObserver
+  ? new ResizeObserver(entries => entries.forEach(e => _npMarquee(e.target)))
+  : null;
+function _npMarqueeWatch(bodies) {
+  _npMqObserver?.disconnect();
+  const lines = bodies.filter(Boolean).flatMap(b => [...b.querySelectorAll('.np-mq')]);
+  if (_npMqObserver) lines.forEach(l => _npMqObserver.observe(l));
+  else lines.forEach(_npMarquee);
+  document.fonts?.ready.then(() => lines.forEach(l => l.isConnected && _npMarquee(l)));
+}
+_npReducedMotion?.addEventListener?.('change', () =>
+  document.querySelectorAll('.np-mq').forEach(_npMarquee));
 function _hideNowPlaying(el, body) {
   if (!el) return;
   if (document.body.classList.contains('admin')) return;
@@ -4218,9 +4294,9 @@ async function loadNowPlaying() {
           <div class="np-container fi">
             <div class="np-record${art ? ' has-art' : ''}" style="--art: url('${art}')"></div>
             <div class="np-info">
-              <div class="np-track">${_npEsc(track.title)}</div>
-              <div class="np-artist">${_npEsc(track.artist)}</div>
-              <div class="np-album">${_npEsc(track.album)}</div>
+              <div class="np-track np-mq"><span class="np-mq-in">${_npEsc(track.title)}</span></div>
+              <div class="np-artist np-mq"><span class="np-mq-in">${_npEsc(track.artist)}</span></div>
+              <div class="np-album np-mq"><span class="np-mq-in">${_npEsc(track.album)}</span></div>
               <div class="np-viz">
                 <div class="np-viz-bar" style="animation-delay:-0.1s"></div>
                 <div class="np-viz-bar" style="animation-delay:-0.4s"></div>
@@ -4232,6 +4308,7 @@ async function loadNowPlaying() {
         `;
         if (body) body.innerHTML = html;
         if (mBody) mBody.innerHTML = html;
+        _npMarqueeWatch([body, mBody]);
       }
       if (el) el.style.display = '';
     } else {
