@@ -67,3 +67,8 @@ def test_frontend_version_follows_www():
 
 def test_disabled_page_checks_back():
     assert "http-equiv='refresh'" in DISABLED_PAGE
+
+
+def test_theme_defaults_to_classic_and_passes_m3_luxe_through():
+    assert _page({})["theme"] == "rundown"
+    assert _page({"theme": "m3_luxe"})["theme"] == "m3_luxe"

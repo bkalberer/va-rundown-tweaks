@@ -99,7 +99,7 @@
           "load_fonts": "Load IBM Plex fonts from Google Fonts"
         },
         "data_description": {
-          "theme": "Royal Caribbean styles Rundown like a cruise ship's info channel: sky-blue frame, stat cards with a wind compass, and a sunset band over the ticker. IntelliStar styles it like a local-forecast broadcast, with the weather shown as a cycling Now / Today / Tonight / Beyond forecast.",
+          "theme": "Royal Caribbean styles Rundown like a cruise ship's info channel: sky-blue frame, stat cards with a wind compass, and a sunset band over the ticker. IntelliStar styles it like a local-forecast broadcast, with the weather shown as a cycling Now / Today / Tonight / Beyond forecast. M3 Luxe uses Material 3: tonal frosted cards, Roboto Flex, and a teal and warm-coral palette.",
           "text_shadow": "Dark halo behind text so it stays readable over bright photos.",
           "glass_opacity": "How solid the frosted panels are. 0% is clear glass with no blur, 30% is the standard look, 100% is nearly solid dark.",
           "mobile_glass_opacity": "Same, for the rotating small screen cards.",
@@ -568,7 +568,8 @@
       "options": {
         "rundown": "Rundown (dark glass)",
         "royal_caribbean": "Royal Caribbean",
-        "intellistar": "IntelliStar (local forecast broadcast)"
+        "intellistar": "IntelliStar (local forecast broadcast)",
+        "m3_luxe": "M3 Luxe (Material 3, dark)"
       }
     },
     "units": {

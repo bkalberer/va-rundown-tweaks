@@ -164,7 +164,7 @@ CONF_CLOCK_THERMOSTAT = "clock_thermostat"
 # ── Choice values ─────────────────────────────────────────────────────────
 WEATHER_SOURCES = ["entity", "pirateweather"]
 UNITS = ["us", "si"]
-THEMES = ["rundown", "royal_caribbean", "intellistar"]
+THEMES = ["rundown", "royal_caribbean", "intellistar", "m3_luxe"]
 TEXT_SCALES = ["1", "1.15", "1.3"]
 TICKER_SOURCES = ["wtop", "san", "custom"]
 TODO_SOURCES = ["none", "home_assistant", "microsoft"]

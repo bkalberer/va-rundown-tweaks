@@ -57,3 +57,13 @@ async def test_now_playing_music_assistant(hass: HomeAssistant):
     )
     assert entry.options["nowplaying_source"] == "music_assistant"
     assert entry.options["nowplaying_entities"] == ["media_player.kitchen"]
+
+
+async def test_m3_luxe_theme_can_be_chosen(hass: HomeAssistant):
+    entry, flow_id = await _open(hass)
+    result = await hass.config_entries.options.async_configure(flow_id, {"next_step_id": "display"})
+    data = {k.schema: k.default() for k in result["data_schema"].schema if callable(k.default)}
+    assert data["theme"] == "rundown"
+    data["theme"] = "m3_luxe"
+    await hass.config_entries.options.async_configure(flow_id, data)
+    assert entry.options["theme"] == "m3_luxe"

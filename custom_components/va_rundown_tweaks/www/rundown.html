@@ -1895,6 +1895,546 @@ body.theme-is #mob-app #bottom-bar { background: var(--is-bar); }
 body.theme-is #mob-app #bb-status { background: rgba(255,255,255,.08); border-right-color: rgba(170,212,240,.35); }
 body.theme-is #mob-app .wx-is-time { font-family: var(--is-font); font-weight: 300; }
 body.theme-is #mob-app .wx-is-city { font-family: var(--is-font); }
+
+
+
+/* ══ M3 Luxe theme ═══════════════════════════════════════════════════
+   Material 3 Expressive, dark: tonal frosted cards with no borders or
+   rules, Roboto Flex throughout (Instrument Serif italic for scripture),
+   and a teal scheme from seed #2F6F73. The warm tertiary colour is kept
+   for heat and for to-dos with a date. Everything is scoped to
+   body.theme-m3 (see applyTheme()/applyM3()), so the other themes never
+   see these rules. Fonts come from Google Fonts when "Load fonts" is on;
+   the fallbacks below are what an offline TV browser gets. ── */
+body.theme-m3 {
+  --m3-surface: #0e1514;
+  --m3-c-low: #161d1c;
+  --m3-c: #1a2120;
+  --m3-c-high: #252b2a;
+  --m3-c-highest: #2f3635;
+  --m3-on: #dde4e2;
+  --m3-on-var: #bec9c6;
+  --m3-primary: #82d5cb;
+  --m3-on-primary: #003733;
+  --m3-primary-c: #00504a;
+  --m3-on-primary-c: #9ef2e7;
+  --m3-secondary-c: #334b48;
+  --m3-on-secondary-c: #cce8e3;
+  --m3-tertiary: #ffb59d;
+  --m3-on-tertiary: #5c1a07;
+  --m3-tertiary-c: #5f3424;
+  --m3-on-tertiary-c: #ffdbcf;
+  --m3-error-c: #93000a;
+  --m3-on-error-c: #ffdad6;
+  --m3-card: rgba(22,29,28,.62);
+  --m3-chip: rgba(37,43,42,.7);
+  --m3-blur: blur(28px) saturate(1.2);
+  --m3-radius: 28px;
+  --m3-label: calc(13px * var(--text-scale));
+  --font-sans: 'Roboto Flex', Roboto, system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: var(--font-sans);
+  --font-serif: 'Instrument Serif', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
+  --text: var(--m3-on);
+  --text-rgb: 221,228,226;
+  --text-muted: var(--m3-on-var);
+  --text-faint: #a3b0ad;
+  --text-dim: var(--m3-on-var);
+  --hi: var(--m3-on);
+  --lo: var(--m3-on-var);
+  --divider: transparent;
+  --rule: transparent;
+  --ease-out: cubic-bezier(.2,0,0,1);
+  font-variant-numeric: tabular-nums;
+  background: var(--m3-surface);
+}
+@media (min-height: 900px) { body.theme-m3 { --m3-label: calc(15px * var(--text-scale)); } }
+body.theme-m3 #bg-scrim {
+  background: linear-gradient(to bottom, rgba(14,21,20,.45) 0%, rgba(14,21,20,.25) 45%, rgba(14,21,20,.6) 100%);
+  box-shadow: none;
+}
+
+/* Cards: frosted tonal glass, generously rounded, no borders or rules. */
+body.theme-m3 .panel {
+  background: linear-gradient(rgba(14,21,20,var(--glass-dark,0)), rgba(14,21,20,var(--glass-dark,0))), var(--m3-card);
+  border: 0;
+  border-radius: var(--m3-radius);
+  backdrop-filter: var(--m3-blur);
+  -webkit-backdrop-filter: var(--m3-blur);
+  text-shadow: none;
+}
+body.theme-m3 .panel::before { display: none; }
+body.theme-m3 .panel-head { border: 0; padding: clamp(14px,1.5vw,22px) clamp(16px,1.7vw,24px) 4px; }
+body.theme-m3 .panel-body { padding: 6px clamp(16px,1.7vw,24px) clamp(14px,1.5vw,22px); }
+body.theme-m3 .panel-label,
+body.theme-m3 #mob-app .mc-heading {
+  font-family: var(--font-sans);
+  font-size: var(--m3-label);
+  font-weight: 560;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--m3-primary);
+  display: flex; align-items: center; gap: .5em;
+}
+body.theme-m3 .panel-label::after,
+body.theme-m3 #mob-app .mc-heading::after { display: none; }
+body.theme-m3 .panel-label::before,
+body.theme-m3 #mob-app .mc-heading::before {
+  content: ''; flex-shrink: 0; width: 1.25em; height: 1.25em;
+  background: currentColor;
+  -webkit-mask: var(--m3-ic) center / contain no-repeat;
+          mask: var(--m3-ic) center / contain no-repeat;
+}
+body.theme-m3 #panel-nowplaying .panel-label::before, body.theme-m3 #mob-app .mob-slide[data-mod="nowplaying"] .mc-heading::before { --m3-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z'/%3E%3C/svg%3E"); }
+body.theme-m3 #panel-agenda .panel-label::before, body.theme-m3 #mob-app .mob-slide[data-mod="agenda"] .mc-heading::before { --m3-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10zM7 12h5v5H7z'/%3E%3C/svg%3E"); }
+body.theme-m3 #panel-todo .panel-label::before, body.theme-m3 #mob-app .mob-slide[data-mod="todo"] .mc-heading::before { --m3-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z'/%3E%3C/svg%3E"); }
+body.theme-m3 #panel-metro .panel-label::before, body.theme-m3 #mob-app .mob-slide[data-mod="metro"] .mc-heading::before { --m3-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2c-4 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h2.23l2-2H14l2 2h2v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3.5-7H6V6h5v4zm2 0V6h5v4h-5zm3.5 7a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z'/%3E%3C/svg%3E"); }
+body.theme-m3 #panel-weather .panel-label::before, body.theme-m3 #mob-app .mob-slide[data-mod="weather"] .mc-heading::before { --m3-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A6 6 0 0 0 6 20h13a5 5 0 0 0 .35-9.96z'/%3E%3C/svg%3E"); }
+body.theme-m3 #panel-scripture .panel-label::before, body.theme-m3 #mob-app .mob-slide[data-mod="scripture"] .mc-heading::before { --m3-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M21 5c-1.11-.35-2.33-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z'/%3E%3C/svg%3E"); }
+body.theme-m3 #panel-haalerts .panel-label::before, body.theme-m3 #mob-app .mob-slide[data-mod="haalerts"] .mc-heading::before { --m3-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z'/%3E%3C/svg%3E"); }
+body.theme-m3 .as-of { color: var(--m3-on-var); letter-spacing: 0; }
+body.theme-m3 #panel-logo, body.theme-m3 #panel-clock { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* Logo: a quiet wordmark rather than a boxed badge. */
+body.theme-m3 .logo-mark { border: 0; }
+body.theme-m3 .logo-sep, body.theme-m3 .logo-arrow { display: none; }
+body.theme-m3 .logo-words { flex-direction: row; padding: 0 4px; }
+body.theme-m3 .logo-run, body.theme-m3 .logo-down {
+  text-transform: none; letter-spacing: 0; font-size: calc(20px * var(--text-scale));
+  font-stretch: 112%; color: var(--m3-on);
+}
+body.theme-m3 .logo-run { font-weight: 300; }
+body.theme-m3 .logo-down { font-weight: 700; color: var(--m3-primary); }
+
+/* Clock: very large and thin, tabular, "pm" in primary beside it. */
+body.theme-m3 #clock-inner { text-shadow: 0 2px 30px rgba(0,0,0,.35); }
+body.theme-m3 #clock-time-row { align-items: baseline; gap: .12em; }
+body.theme-m3 #clock-hm,
+body.theme-m3 #mob-app .mc-clock-row #mob-clock-hm {
+  font-family: var(--font-sans);
+  font-weight: 180; font-stretch: 80%;
+  font-variation-settings: 'wght' 180, 'wdth' 80;
+  font-size: calc(clamp(3.6rem, min(15vh, 10vw), 11rem) * var(--text-scale));
+  letter-spacing: -.02em; line-height: .9;
+  color: var(--m3-on);
+}
+body.theme-m3 #clock-sec, body.theme-m3 #mob-app #mob-clock-sec { display: none; }
+body.theme-m3 #clock-ampm,
+body.theme-m3 #mob-app .mc-clock-row #mob-clock-ampm {
+  font-family: var(--font-sans); font-weight: 400; font-stretch: 90%;
+  font-size: calc(clamp(1.3rem, 4vh, 2.8rem) * var(--text-scale));
+  letter-spacing: 0; text-transform: lowercase;
+  color: var(--m3-primary); align-self: baseline; margin: 0;
+}
+body.theme-m3 #clock-date,
+body.theme-m3 #mob-app #mob-clock-date {
+  font-family: var(--font-sans); font-weight: 400;
+  font-size: calc(clamp(.95rem, 2.5vh, 1.5rem) * var(--text-scale));
+  letter-spacing: 0; text-transform: none;
+  color: var(--m3-on-var); margin-top: .2em;
+}
+
+/* Now Playing: the art in Material's 9-scallop cookie, a wavy progress line. */
+body.theme-m3 #panel-nowplaying .panel-body { padding: 4px clamp(16px,1.7vw,24px) clamp(14px,1.5vw,22px); }
+body.theme-m3 .np-container { gap: clamp(14px,1.4vw,22px); }
+body.theme-m3 .np-cookie {
+  position: relative; flex-shrink: 0;
+  width: clamp(64px, 8vw, 116px); aspect-ratio: 1;
+  clip-path: url(#m3-cookie9);
+  background: var(--m3-primary-c);
+}
+body.theme-m3 .np-cookie.has-art { background: var(--art) center / cover no-repeat, var(--m3-primary-c); }
+body.theme-m3 .np-cookie:not(.has-art)::after {
+  content: ''; position: absolute; inset: 30%;
+  background: var(--m3-on-primary-c);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+body.theme-m3 .np-info { gap: 1px; }
+body.theme-m3 .np-track { font-weight: 700; font-stretch: 108%; letter-spacing: -.005em; }
+body.theme-m3 .np-artist { font-weight: 450; color: var(--m3-on-var); }
+body.theme-m3 .np-album { font-style: normal; color: var(--text-faint); }
+body.theme-m3 .np-wave { display: flex; align-items: center; height: 12px; margin-top: 10px; width: 100%; }
+body.theme-m3 .np-wave-on { width: calc(var(--np-pos, 1) * 100%); height: 12px; overflow: hidden; flex-shrink: 0; }
+body.theme-m3 .np-wave-on svg { display: block; width: 1200px; height: 12px; animation: m3-wave 1.3s linear infinite; }
+body.theme-m3 .np-wave-on path { fill: none; stroke: var(--m3-primary); stroke-width: 3; stroke-linecap: round; }
+body.theme-m3 .np-wave-off { flex: 1; height: 4px; margin-left: 6px; border-radius: 2px; background: var(--m3-c-highest); }
+/* One wave period (20 of the 1200 units) per loop, so it repeats seamlessly. */
+@keyframes m3-wave { to { transform: translateX(-1.6667%); } }
+
+/* Agenda: large hanging times, the event and its day beside them. */
+body.theme-m3 .agenda-row.m3 {
+  justify-content: flex-start; align-items: center; gap: clamp(12px,1.2vw,18px);
+  border: 0; padding: clamp(6px,.7vw,10px) 0;
+}
+body.theme-m3 .a-time {
+  flex-shrink: 0; min-width: 3.3em;
+  font-weight: 300; font-size: var(--t-xl); line-height: 1;
+  color: var(--m3-primary); white-space: nowrap;
+}
+body.theme-m3 .a-time small { font-size: .45em; font-weight: 500; margin-left: .12em; }
+body.theme-m3 .a-allday { font-size: .55em; font-weight: 500; }
+body.theme-m3 .a-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+body.theme-m3 .agenda-row.m3 .a-title { font-weight: 500; flex: none; }
+body.theme-m3 .a-sub { font-size: var(--t-meta); color: var(--m3-on-var); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* To do: outlined circles; a dated task gets a small warm pill. */
+body.theme-m3 .todo-list-head {
+  text-transform: none; letter-spacing: 0; font-weight: 500;
+  color: var(--m3-on-var); border: 0; padding: 2px 0 6px; margin: 0;
+}
+body.theme-m3 .todo-item { align-items: center; gap: 12px; border: 0; padding: clamp(5px,.5vw,8px) 0; }
+body.theme-m3 .todo-check { width: 22px; height: 22px; margin: 0; border: 2px solid var(--m3-on-var); opacity: .8; }
+body.theme-m3 .todo-title { font-size: var(--t-body); }
+body.theme-m3 .todo-due {
+  font-family: var(--font-sans); font-weight: 500; font-size: var(--t-meta);
+  background: var(--m3-tertiary-c); color: var(--m3-on-tertiary-c);
+  border-radius: 999px; padding: .2em .75em;
+}
+body.theme-m3 .todo-due.overdue { background: var(--m3-tertiary); color: var(--m3-on-tertiary); }
+body.theme-m3 .todo-scroll-thumb { background: var(--m3-c-highest); }
+
+/* DC Metro: every train row alike — a round line badge, the destination
+   with its car count under it, and the minutes in a pill. The next train
+   gets no special treatment. */
+body.theme-m3 .metro-stns { gap: clamp(12px,1.4vw,20px); }
+body.theme-m3 .metro-station + .metro-station { border: 0; padding-top: 0; }
+body.theme-m3 .metro-m, body.theme-m3 #mob-app .metro-m { display: none; }
+body.theme-m3 .metro-stn-name { font-weight: 700; letter-spacing: 0; }
+body.theme-m3 .metro-table tr,
+body.theme-m3 #mob-app .metro-table tr {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  grid-template-areas: "line dest min" "line cars min";
+  column-gap: clamp(10px,1vw,16px);
+  align-items: center;
+  border: 0; padding: clamp(4px,.45vw,8px) 0;
+}
+body.theme-m3 .metro-table td,
+body.theme-m3 #mob-app .metro-table td { padding: 0; }
+body.theme-m3 .td-line,
+body.theme-m3 #mob-app .td-line {
+  grid-area: line;
+  width: 2.2em; height: 2.2em; min-width: 0; padding: 0; font-size: var(--t-2xs);
+  border-radius: 50%; background: var(--m3-c-highest); color: var(--m3-on);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-sans); font-weight: 700; letter-spacing: 0;
+}
+body.theme-m3 tr.sv .td-line { background: #5f6668; color: #fff; }
+body.theme-m3 tr.or .td-line { background: var(--or); color: #fff; }
+body.theme-m3 tr.rd .td-line { background: var(--rd); color: #fff; }
+body.theme-m3 tr.bl .td-line { background: var(--bl); color: #fff; }
+body.theme-m3 tr.gr .td-line { background: var(--gr); color: #fff; }
+body.theme-m3 tr.yl .td-line { background: var(--yl); color: #1a1600; }
+body.theme-m3 .td-dest,
+body.theme-m3 #mob-app .td-dest { grid-area: dest; align-self: end; font-weight: 500; }
+body.theme-m3 .td-cars,
+body.theme-m3 #mob-app .td-cars {
+  grid-area: cars; align-self: start; text-align: left; min-width: 0;
+  font-family: var(--font-sans); color: var(--m3-on-var);
+}
+body.theme-m3 .td-cars:not(:empty)::after { content: ' cars'; }
+body.theme-m3 .td-min,
+body.theme-m3 #mob-app .td-min {
+  grid-area: min;
+  display: flex; align-items: baseline; justify-content: center; gap: .2em;
+  min-width: 4.2em; padding: .3em .7em;
+  border-radius: 999px; background: var(--m3-c-highest);
+}
+body.theme-m3 .min-num,
+body.theme-m3 #mob-app .min-num { font-family: var(--font-sans); font-weight: 500; letter-spacing: 0; color: var(--m3-on); line-height: 1; }
+body.theme-m3 .min-unit,
+body.theme-m3 #mob-app .min-unit { font-size: 0; margin: 0; }
+body.theme-m3 .min-unit::after { content: 'min'; font-family: var(--font-sans); font-size: var(--t-meta); color: var(--m3-on-var); }
+body.theme-m3 .brd, body.theme-m3 .arr { font-family: var(--font-sans); color: var(--m3-primary); line-height: 1.3; }
+body.theme-m3 .inc-block,
+body.theme-m3 #mob-app .inc-block {
+  border: 0; border-radius: 16px;
+  background: rgba(147,0,10,.45); color: var(--m3-on-error-c);
+}
+body.theme-m3 .inc-block .panel-label { color: var(--m3-on-error-c); }
+body.theme-m3 .inc-block .panel-label::before { display: none; }
+body.theme-m3 .inc-chip { border: 0; border-radius: 999px; background: var(--m3-chip); padding: 1px 8px; }
+body.theme-m3 .metro-msg { color: var(--m3-on-var); }
+
+/* Weather: the icon in a cookie badge, a big thin temperature, tonal
+   hourly tiles with a thin primary trend line across them. */
+body.theme-m3 .wx-current { display: block; }
+body.theme-m3 .m3-wx-now { display: flex; align-items: center; gap: clamp(10px,1vw,16px); }
+body.theme-m3 .m3-wx-badge {
+  flex-shrink: 0; width: clamp(48px,4.6vw,72px); aspect-ratio: 1;
+  clip-path: url(#m3-cookie7);
+  background: var(--m3-primary-c); color: var(--m3-on-primary-c);
+  display: flex; align-items: center; justify-content: center;
+  font-size: clamp(24px,2.3vw,36px);
+}
+body.theme-m3 .m3-wx-temp {
+  font-weight: 200; font-stretch: 85%; line-height: .9;
+  font-size: calc(clamp(2.6rem, 4.4vw, 4.6rem) * var(--text-scale));
+  color: var(--m3-on); letter-spacing: -.02em;
+}
+body.theme-m3 .m3-wx-now { flex-wrap: wrap; row-gap: 8px; }
+body.theme-m3 .m3-wx-side { min-width: 0; flex-basis: 100%; display: flex; flex-direction: column; gap: 3px; }
+body.theme-m3 #mob-app .m3-wx-now { flex-wrap: nowrap; }
+body.theme-m3 #mob-app .m3-wx-side { flex-basis: auto; }
+body.theme-m3 .m3-wx-cond { font-weight: 500; font-size: var(--t-body); line-height: 1.2; }
+body.theme-m3 .m3-wx-hl { display: flex; flex-wrap: wrap; column-gap: .7em; font-size: var(--t-meta); color: var(--m3-on-var); white-space: nowrap; }
+body.theme-m3 .m3-wx-hl .wx-precip { color: var(--m3-on-var); }
+body.theme-m3 .wx-meta { font-size: var(--t-meta); color: var(--m3-on-var); margin-top: 8px; line-height: 1.4; }
+body.theme-m3 .wx-sec {
+  border: 0; text-transform: none; letter-spacing: 0;
+  font-size: var(--m3-label); font-weight: 560; color: var(--m3-on-var);
+  margin: clamp(10px,1vw,14px) 0 6px; padding: 0;
+}
+body.theme-m3 .wx-hourly { gap: 6px; }
+body.theme-m3 .h-cell,
+body.theme-m3 #mob-app .h-cell { border: 0; border-radius: 16px; background: var(--m3-chip); }
+body.theme-m3 .h-time, body.theme-m3 .h-prec { font-family: var(--font-sans); color: var(--m3-on-var); }
+body.theme-m3 .h-temp { font-weight: 500; }
+body.theme-m3 .wx-hourly,
+body.theme-m3 #mob-app .mw-hourly { padding-top: 22px; }
+body.theme-m3 .wx-hourly-graph { z-index: 2; top: 0; height: 22px; overflow: visible; }
+body.theme-m3 .wx-hourly-graph polyline { stroke: var(--m3-primary); stroke-width: 1.5; opacity: .85; }
+body.theme-m3 .wx-f-summary-text { color: var(--m3-on-var); }
+body.theme-m3 .wx-f-progress { height: 4px; border-radius: 2px; background: var(--m3-c-highest); }
+body.theme-m3 .wx-f-progress-fill { background: var(--m3-primary); border-radius: 2px; }
+body.theme-m3 .f-row, body.theme-m3 #mob-app .f-row, body.theme-m3 #mob-app .f5-row { border: 0; font-family: var(--font-sans); }
+body.theme-m3 .f-hi, body.theme-m3 #mob-app .f5-hi { color: var(--m3-on); }
+body.theme-m3 .f-lo, body.theme-m3 #mob-app .f5-lo { color: var(--m3-on-var); }
+body.theme-m3 #mob-app .f5-bar { background: var(--m3-c-highest); }
+body.theme-m3 #mob-app .f5-fill { filter: none; opacity: 1; background: var(--m3-primary) !important; }
+body.theme-m3 #mob-app .f5-pr { color: var(--m3-primary); }
+body.theme-m3 .alm-band { border: 0; background: rgba(130,213,203,.22); }
+body.theme-m3 .alm-dot { background: var(--m3-primary); border-color: var(--m3-surface); box-shadow: none; }
+body.theme-m3 .alm-callout-val { filter: none; }
+/* Thermostat as a chip: warm when heating, tonal otherwise. */
+body.theme-m3 .wx-thermo {
+  display: inline-flex; width: auto; align-self: flex-start;
+  border: 0; margin-top: 12px; padding: .4em 1em .4em .75em;
+  border-radius: 999px; background: var(--m3-chip);
+  font-family: var(--font-sans); font-weight: 500;
+  color: var(--m3-on) !important;
+}
+body.theme-m3 .wx-thermo--heating { background: var(--m3-tertiary-c); color: var(--m3-on-tertiary-c) !important; }
+body.theme-m3 .wx-thermo--cooling { background: var(--m3-secondary-c); color: var(--m3-on-secondary-c) !important; }
+body.theme-m3 .wx-thermo-label { font-family: var(--font-sans); text-transform: none; letter-spacing: 0; font-size: inherit; font-weight: 500; color: inherit; margin-left: .15em; }
+body.theme-m3 .wx-msg, body.theme-m3 .metro-msg { color: var(--m3-on-var); }
+
+/* Scripture: a large serif italic, the reference in primary below. */
+body.theme-m3 .sotd-text,
+body.theme-m3 #mob-app .sotd-text {
+  font-family: var(--font-serif); font-style: italic; font-weight: 400;
+  font-size: calc(clamp(1.2rem, 2.1vw, 2.1rem) * var(--text-scale)); line-height: 1.22;
+  color: var(--m3-on); letter-spacing: 0;
+}
+body.theme-m3 .sotd-text.sotd-small { font-size: calc(clamp(1rem, 1.6vw, 1.6rem) * var(--text-scale)); line-height: 1.22; }
+body.theme-m3 .sotd-ref,
+body.theme-m3 #mob-app .sotd-ref {
+  font-family: var(--font-sans); font-weight: 560; letter-spacing: 0; text-transform: none;
+  color: var(--m3-primary); font-size: var(--t-body);
+}
+body.theme-m3 .sotd-ref::before { content: none; }
+
+/* Ticker: a floating frosted pill; the source as a tonal chip. */
+body.theme-m3 #ticker-bar {
+  margin: 0 var(--gpad) var(--gpad);
+  height: calc(var(--ticker-h) + 12px); padding: 6px;
+  border: 0; border-radius: 999px;
+  background: var(--m3-card);
+  backdrop-filter: var(--m3-blur); -webkit-backdrop-filter: var(--m3-blur);
+  align-items: stretch;
+}
+body.theme-m3 #ticker-bar::before { display: none; }
+body.theme-m3 #tick-logo-slot { display: none; }
+body.theme-m3 #tick-label-slot {
+  border: 0; border-radius: 999px; padding: 0 1.1em;
+  background: var(--m3-secondary-c);
+}
+body.theme-m3 #tick-label-slot span {
+  color: var(--m3-on-secondary-c); text-transform: none; letter-spacing: 0;
+  font-weight: 600; font-size: calc(var(--ticker-h) * .4);
+}
+body.theme-m3 .t-item { font-size: calc(var(--ticker-h) * .42); }
+body.theme-m3 .t-head { font-weight: 500; color: var(--m3-on); }
+body.theme-m3 .t-body { color: var(--m3-on-var); }
+body.theme-m3 .t-dot, body.theme-m3 #mob-app .t-dot { width: 5px; height: 5px; background: var(--m3-primary); }
+
+/* Alerts and announcements: a primary-container card with a round
+   primary icon; an open door uses the error container instead. */
+body.theme-m3 .ha-alert--broadcast,
+body.theme-m3 .ha-alert--doorbell { background: var(--m3-primary-c); border: 0; color: var(--m3-on-primary-c); }
+body.theme-m3 .ha-alert--door { background: rgba(147,0,10,.55); border: 0; }
+body.theme-m3 .ha-alert-ic {
+  box-sizing: content-box; padding: .5em; border-radius: 50%;
+  background: var(--m3-primary); color: var(--m3-on-primary) !important;
+}
+body.theme-m3 .ha-alert--door .ha-alert-ic { background: #ffb4ab; color: #690005 !important; }
+body.theme-m3 .ha-alert-arcs { display: none; }
+body.theme-m3 .ha-alert-title { text-transform: none; letter-spacing: 0; font-weight: 600; color: inherit; }
+body.theme-m3 .ha-alert--door .ha-alert-title, body.theme-m3 .ha-alert--door .ha-alert-sub { color: var(--m3-on-error-c); }
+body.theme-m3 .ha-alert-msg, body.theme-m3 .ha-alert-sub { color: var(--m3-on-primary-c); }
+body.theme-m3 .ha-alert-progress { height: 4px; border-radius: 2px; background: rgba(0,55,51,.6); }
+body.theme-m3 .ha-alert-progress-fill { background: var(--m3-primary); }
+body.theme-m3 .ha-alert-cam { border-radius: 16px; }
+body.theme-m3 .toast {
+  display: flex; align-items: center; gap: 10px;
+  border: 0; border-radius: 999px; padding: 8px 20px 8px 8px;
+  background: var(--m3-primary-c); color: var(--m3-on-primary-c);
+  font-family: var(--font-sans); font-weight: 500; letter-spacing: 0; text-transform: none;
+  bottom: calc(var(--ticker-h) + 28px);
+}
+body.theme-m3 .toast::before { content: ''; width: 24px; height: 24px; border-radius: 50%; background: var(--m3-primary); box-shadow: inset 0 0 0 7px var(--m3-primary), inset 0 0 0 12px var(--m3-on-primary); }
+
+/* ── Small screen (Echo Show): signage read from across a room. One
+   card at a time, inset over the photo; the page dots become Material's
+   pill indicator, which fills over the section's time on screen.
+   These screens are slow, so nothing here uses a live backdrop-filter:
+   the photo is blurred once, the same way low-power mode does it, and
+   the cards and status pill are semi-opaque tonal fills over it. ── */
+body.theme-m3.mode-mobile #bg-stage .bg-img { filter: blur(var(--bg-blur, 20px)); }
+body.theme-m3 #mob-app {
+  --m3-inset-x: 14px; --m3-inset-y: 12px;
+  --bar-h: 60px;
+}
+body.theme-m3 #mob-app .mob-slide {
+  background: linear-gradient(rgba(14,21,20,var(--glass-dark,0)), rgba(14,21,20,var(--glass-dark,0))), rgba(22,29,28,.72);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  border: 0; text-shadow: none;
+  padding: calc(var(--mob-pad-y) + var(--m3-inset-y)) calc(var(--mob-pad-x) + var(--m3-inset-x)) calc(var(--mob-pad-y) + 4px);
+  clip-path: inset(var(--m3-inset-y) var(--m3-inset-x) 0 round var(--m3-radius));
+}
+body.theme-m3 #mob-app .mc-heading {
+  font-size: calc(20px * var(--text-scale));
+  border: 0; padding-bottom: 0; margin-bottom: clamp(10px,2vh,18px);
+  min-height: 28px;
+  padding-right: calc(var(--dots-w, 0px) + 60px);
+}
+body.theme-m3 #mob-app #mob-progress { display: none; }
+body.theme-m3 #mob-app #mob-dots {
+  top: calc(var(--mob-pad-y) + var(--m3-inset-y) + 9px);
+  right: calc(var(--mob-pad-x) + var(--m3-inset-x));
+  gap: 8px; align-items: center;
+}
+body.theme-m3 #mob-app .mob-dot {
+  width: 10px; height: 10px; border-radius: 999px; overflow: hidden;
+  background: rgba(221,228,226,.32); transform: none;
+  transition: background var(--ease);
+}
+body.theme-m3 #mob-app .mob-dot.current { width: 56px; background: var(--m3-c-highest); transform: none; }
+body.theme-m3 #mob-app .mob-dot-fill {
+  display: block; width: 100%; height: 100%; border-radius: 999px;
+  background: var(--m3-primary); transform-origin: left center; transform: scaleX(0);
+}
+body.theme-m3 #mob-app .mob-dot:not(.current) .mob-dot-fill { visibility: hidden; }
+
+/* Bottom status bar: a floating frosted pill. */
+body.theme-m3 #mob-app #bottom-bar {
+  margin: 8px var(--m3-inset-x) var(--m3-inset-y);
+  height: var(--bar-h); padding: 6px;
+  border: 0; border-radius: 999px;
+  background: rgba(22,29,28,.72);
+}
+body.theme-m3 #mob-app #bottom-bar::before { display: none; }
+body.theme-m3 #mob-app #bb-status { background: none; border: 0; padding: 0; gap: 6px; }
+body.theme-m3 #mob-app #bb-sep { display: none; }
+body.theme-m3 #mob-app #bb-time {
+  padding: 0 12px 0 16px;
+  font-family: var(--font-sans); font-weight: 400; font-stretch: 90%;
+  font-size: calc(26px * var(--text-scale)); color: var(--m3-on);
+}
+body.theme-m3 #mob-app #bb-ampm { font-family: var(--font-sans); font-weight: 500; font-size: .6em; text-transform: lowercase; color: var(--m3-primary); margin-left: 2px; }
+body.theme-m3 #mob-app #bb-swap { height: 100%; }
+body.theme-m3 #mob-app #bb-wx,
+body.theme-m3 #mob-app #bb-thermo {
+  height: 100%; padding: 0 16px 0 12px; border-radius: 999px;
+  background: var(--m3-chip);
+  font-family: var(--font-sans); font-weight: 500; font-size: calc(19px * var(--text-scale));
+  color: var(--m3-on); gap: 6px;
+}
+body.theme-m3 #mob-app #bb-thermo[data-action="heating"] { background: var(--m3-tertiary-c); color: var(--m3-on-tertiary-c); }
+body.theme-m3 #mob-app #bb-thermo[data-action="cooling"] { background: var(--m3-secondary-c); color: var(--m3-on-secondary-c); }
+body.theme-m3 #mob-app #bb-thermo > span:first-child { color: inherit !important; }
+body.theme-m3 #mob-app #bb-status.thermo-beside #bb-swap { gap: 6px; }
+body.theme-m3 #mob-app #bb-status.thermo-beside #bb-thermo::before { content: none; }
+body.theme-m3 #mob-app #bb-ticker-scroll {
+  margin-left: 8px;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 16px, #000 calc(100% - 90px), transparent 100%);
+          mask-image: linear-gradient(to right, transparent 0, #000 16px, #000 calc(100% - 90px), transparent 100%);
+}
+body.theme-m3 #mob-app .t-item { font-size: calc(19px * var(--text-scale)); }
+body.theme-m3 #mob-app .t-head { font-weight: 500; color: var(--m3-on); }
+body.theme-m3 #mob-app .t-body { color: var(--m3-on-var); }
+
+/* Section sizes on the small screen. */
+body.theme-m3 #mob-app .mc-clock-row #mob-clock-hm { font-size: calc(min(36vh, 24vw) * var(--text-scale)); }
+body.theme-m3 #mob-app .mc-clock-row #mob-clock-ampm { font-size: calc(min(9vh, 6vw) * var(--text-scale)); }
+body.theme-m3 #mob-app #mob-clock-date { font-size: calc(28px * var(--text-scale)); }
+
+body.theme-m3 #mob-app .np-container { gap: clamp(24px,4vw,44px); }
+body.theme-m3 #mob-app .np-cookie { width: min(calc(300px * var(--text-scale)), 50vh); }
+body.theme-m3 #mob-app .np-track { font-size: calc(42px * var(--text-scale)); }
+body.theme-m3 #mob-app .np-artist { font-size: calc(26px * var(--text-scale)); }
+body.theme-m3 #mob-app .np-album { font-size: calc(20px * var(--text-scale)); font-style: normal; color: var(--text-faint); }
+body.theme-m3 #mob-app .np-wave { margin-top: 22px; height: 16px; }
+body.theme-m3 #mob-app .np-wave-on { height: 16px; }
+body.theme-m3 #mob-app .np-wave-on svg { width: 1600px; height: 16px; }
+body.theme-m3 #mob-app .np-wave-on path { stroke-width: 4; }
+
+body.theme-m3 #mob-app .agenda-row.m3 { gap: 22px; padding: clamp(8px,1.6vh,14px) 0; border: 0; justify-content: flex-start; }
+body.theme-m3 #mob-app .a-time { font-size: calc(44px * var(--text-scale)); }
+body.theme-m3 #mob-app .agenda-row.m3 .a-title { font-size: calc(25px * var(--text-scale)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.theme-m3 #mob-app .a-sub { font-size: calc(17px * var(--text-scale)); }
+
+body.theme-m3 #mob-app .todo-list-head { font-size: calc(17px * var(--text-scale)); text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--m3-on-var); border: 0; }
+body.theme-m3 #mob-app .todo-item { gap: 16px; padding: clamp(8px,1.4vh,12px) 0; border: 0; align-items: center; }
+body.theme-m3 #mob-app .todo-check { width: 26px; height: 26px; margin: 0; border: 2.5px solid var(--m3-on-var); }
+body.theme-m3 #mob-app .todo-title { font-size: calc(23px * var(--text-scale)); }
+body.theme-m3 #mob-app .todo-due { font-family: var(--font-sans); font-size: calc(16px * var(--text-scale)); color: var(--m3-on-tertiary-c); }
+body.theme-m3 #mob-app .todo-due.overdue { color: var(--m3-on-tertiary); }
+
+body.theme-m3 #mob-app .metro-station + .metro-station { border: 0; }
+body.theme-m3 #mob-app .metro-stn-name { font-size: calc(26px * var(--text-scale)); }
+body.theme-m3 #mob-app .metro-table tr { padding: clamp(6px,1.2vh,10px) 0; column-gap: 14px; }
+body.theme-m3 #mob-app .td-line { font-size: calc(15px * var(--text-scale)); width: 2.6em; height: 2.6em; }
+body.theme-m3 #mob-app .td-dest { font-size: calc(21px * var(--text-scale)); }
+body.theme-m3 #mob-app .td-cars { font-size: calc(16px * var(--text-scale)); }
+body.theme-m3 #mob-app .min-num { font-size: calc(36px * var(--text-scale)); }
+body.theme-m3 #mob-app .min-unit::after { font-size: calc(16px * var(--text-scale)); }
+body.theme-m3 #mob-app .td-min { min-width: 4.4em; padding: 8px 18px; }
+
+body.theme-m3 #mob-app .mw-top { flex-direction: column; align-items: flex-start; gap: 10px; }
+body.theme-m3 #mob-app .m3-wx-now { gap: 18px; }
+body.theme-m3 #mob-app .m3-wx-badge { width: calc(84px * var(--text-scale)); font-size: calc(44px * var(--text-scale)); }
+body.theme-m3 #mob-app .m3-wx-temp { font-size: calc(84px * var(--text-scale)); }
+body.theme-m3 #mob-app .m3-wx-cond { font-size: calc(24px * var(--text-scale)); }
+body.theme-m3 #mob-app .m3-wx-hl { font-size: calc(18px * var(--text-scale)); }
+body.theme-m3 #mob-app .mw-meta { font-size: calc(16px * var(--text-scale)); color: var(--m3-on-var); }
+body.theme-m3 #mob-app .h-time, body.theme-m3 #mob-app .h-prec { font-family: var(--font-sans); font-size: calc(15px * var(--text-scale)); }
+body.theme-m3 #mob-app .h-temp { font-family: var(--font-sans); font-size: calc(19px * var(--text-scale)); }
+body.theme-m3 #mob-app .wx-sec { border: 0; text-transform: none; letter-spacing: 0; font-size: calc(17px * var(--text-scale)); font-weight: 560; color: var(--m3-on-var); }
+body.theme-m3 #mob-app .wx-f-summary-text { font-size: calc(22px * var(--text-scale)); color: var(--m3-on-var); }
+body.theme-m3 #mob-app .wx-f-text { font-size: calc(24px * var(--text-scale)); }
+
+body.theme-m3 #mob-app .mc-scripture { gap: 18px; }
+body.theme-m3 #mob-app .sotd-text { font-size: calc(58px * var(--text-scale)); line-height: 1.12; -webkit-line-clamp: unset; }
+body.theme-m3 #mob-app .sotd-ref { font-size: calc(22px * var(--text-scale)); }
+
+body.theme-m3 #mob-app .ha-alert { border-radius: 24px; }
+body.theme-m3 #mob-app .ha-alert-title { font-size: calc(30px * var(--text-scale)); }
+body.theme-m3 #mob-app .ha-alert-msg { font-size: calc(34px * var(--text-scale)); }
+body.theme-m3 #mob-app .ha-alert-sub { font-size: calc(19px * var(--text-scale)); }
+
+/* Reduced motion: no waving line, sliding track, Ken Burns drift or
+   blinking minutes; the ticker holds still (see _startOneTicker()). */
+@media (prefers-reduced-motion: reduce) {
+  body.theme-m3 .np-wave-on svg { animation: none; }
+  body.theme-m3 #mob-app #mob-track,
+  body.theme-m3 .wx-f-track { transition: none; }
+  body.theme-m3 #mob-app .mob-content,
+  body.theme-m3 #mob-app .wx-f-slide { transform: none !important; transition: opacity var(--dur-fast) linear; }
+  body.theme-m3 .bg-slide.active, body.theme-m3 .bg-slide.out { animation: none; transform: scale(1.04); }
+  body.theme-m3 .brd, body.theme-m3 .arr { animation: none; }
+  body.theme-m3 #mob-app .mob-dot { transition: none; }
+}
 </style>
 
 </head>
@@ -2846,7 +3386,7 @@ function updateDots() {
   const key = visible.join(',');
   if (key !== _dotsKey) {
     _dotsKey = key;
-    dots.innerHTML = visible.map(() => '<div class="mob-dot"></div>').join('');
+    dots.innerHTML = visible.map(() => isM3() ? '<div class="mob-dot"><span class="mob-dot-fill"></span></div>' : '<div class="mob-dot"></div>').join('');
     document.getElementById('mob-app').style.setProperty('--dots-w', dots.offsetWidth + 'px');
   }
   [...dots.children].forEach((dot, i) => dot.classList.toggle('current', visible[i] === curIdx));
@@ -2993,6 +3533,7 @@ async function runCycle() {
     // for an alert, since there's no real duration to show progress
     // toward — see getModuleDuration() above).
     if (mod.id !== 'weather' && mod.id !== 'haalerts') runProgress(duration);
+    if (isM3()) m3DotFill(mod.id === 'haalerts' ? 0 : duration);
     await cycleSleep(duration);
     _cycleWake = null;
 
@@ -3232,6 +3773,56 @@ function escapeRc(s) {
 }
 
 const isIntelliStar = () => CFG.theme === 'intellistar';
+const isM3 = () => CFG.theme === 'm3_luxe';
+const _m3Still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+// ── M3 Luxe theme ─────────────────────────────────────────────────
+// A Material 3 Expressive reskin: the same panels and behaviour, with
+// tonal frosted cards, Roboto Flex and a few shaped details. All of its
+// CSS is scoped to body.theme-m3; the hooks in the renderers below only
+// change markup when isM3(). Labels go to sentence case here, before the
+// small-screen slides are built from MODULE_DEFS.
+const M3_LABELS = { 'Now Playing': 'Now playing', 'To Do': 'To do', 'Local Forecast': 'Forecast', 'HA Alerts': 'Alerts' };
+// The 9-scallop "cookie" from Material 3's shape set, as a clip path in
+// objectBoundingBox units: r = .44 + .04·cos(9θ) around the centre.
+function m3CookiePath(lobes = 9, r = .44, amp = .04) {
+  const pts = [];
+  for (let i = 0; i < 360; i += 2) {
+    const t = i * Math.PI / 180, rr = r + amp * Math.cos(lobes * t);
+    pts.push(`${(.5 + rr * Math.cos(t)).toFixed(4)} ${(.5 + rr * Math.sin(t)).toFixed(4)}`);
+  }
+  return `M${pts.join('L')}Z`;
+}
+function applyM3() {
+  loadThemeFont('m3-fonts', 'Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&family=Instrument+Serif:ital@1');
+  if (!document.getElementById('m3-shapes')) {
+    document.body.insertAdjacentHTML('beforeend', `<svg id="m3-shapes" width="0" height="0" aria-hidden="true" style="position:absolute">
+      <clipPath id="m3-cookie9" clipPathUnits="objectBoundingBox"><path d="${m3CookiePath(9)}"/></clipPath>
+      <clipPath id="m3-cookie7" clipPathUnits="objectBoundingBox"><path d="${m3CookiePath(7, .45, .05)}"/></clipPath>
+    </svg>`);
+  }
+  document.querySelectorAll('.panel-label').forEach(l => { const t = M3_LABELS[l.textContent.trim()]; if (t) l.textContent = t; });
+  Object.values(MODULE_DEFS).forEach(def => { if (M3_LABELS[def.heading]) def.heading = M3_LABELS[def.heading]; });
+}
+// Small-screen page dots: the current one is a pill that fills with the
+// section's time on screen, standing in for the separate progress bar.
+function m3DotFill(seconds) {
+  document.querySelectorAll('#mob-dots .mob-dot-fill').forEach(f => { f.style.transition = 'none'; f.style.transform = 'scaleX(0)'; });
+  const fill = document.querySelector('#mob-dots .mob-dot.current .mob-dot-fill');
+  if (fill && seconds > 0) _startBarFill(fill, 0, 1, seconds);
+}
+// Now Playing's progress: Material's wavy line, the played part waving and
+// the rest flat. Last.fm reports no position, so there the whole line waves
+// as a "playing" mark; Music Assistant players fill it to the real point.
+function m3WaveHTML() {
+  let d = 'M0 6';
+  for (let x = 0; x < 1200; x += 20) d += ` Q${x + 5} 1 ${x + 10} 6 T${x + 20} 6`;
+  return `<div class="np-wave" aria-hidden="true"><div class="np-wave-on"><svg viewBox="0 0 1200 12" preserveAspectRatio="none"><path d="${d}"/></svg></div><div class="np-wave-off"></div></div>`;
+}
+function m3NpProgress(track) {
+  const f = track && track.duration > 0 ? Math.max(0, Math.min(1, track.position / track.duration)) : 1;
+  document.querySelectorAll('.np-wave').forEach(w => w.style.setProperty('--np-pos', f));
+}
 
 function loadThemeFont(id, family) {
   if (!CFG.loadFonts || document.getElementById(id)) return;
@@ -3247,7 +3838,9 @@ function applyTheme(theme) {
   const rc = theme === 'royal_caribbean';
   document.body.classList.toggle('theme-rc', rc);
   document.body.classList.toggle('theme-is', theme === 'intellistar');
+  document.body.classList.toggle('theme-m3', theme === 'm3_luxe');
   if (theme === 'intellistar') loadThemeFont('is-fonts', 'Overpass:wght@300;400;600;700');
+  if (theme === 'm3_luxe') applyM3();
   if (!rc) return;
   loadThemeFont('rc-fonts', 'Montserrat:wght@400;500;600;700');
   buildRcChrome();
@@ -3610,6 +4203,19 @@ async function loadScripture() {
 function renderScripture(el, ref, text) {
   el.innerHTML = `<div class="sotd-ref fi">${ref}</div><div class="sotd-text fi">${text}</div>`;
   _fitScripture();
+  if (isM3() && el.id === 'mob-scripture-body') requestAnimationFrame(() => _m3FitScripture(el));
+}
+// M3 Luxe sets the small-screen passage large enough to read across a
+// room; a long one steps down until it fits its card.
+function _m3FitScripture(el) {
+  const txt = el.querySelector('.sotd-text');
+  if (!txt || !el.clientHeight) return;
+  txt.style.fontSize = '';
+  let size = parseFloat(getComputedStyle(txt).fontSize);
+  while (el.scrollHeight > el.clientHeight + 1 && size > 24) {
+    size -= 2;
+    txt.style.fontSize = size + 'px';
+  }
 }
 // A long passage in a short full-screen panel (a 720p TV) used to overflow
 // both ends of the centred group, so it looked off-centre and was cut
@@ -3980,7 +4586,7 @@ function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
 function tickClock(){
   const n=new Date(); let h=n.getHours(); const ap=CFG.use24h?'':(h>=12?'PM':'AM'); if(!CFG.use24h) h=h%12||12;
   const hm=`${CFG.use24h?pad(h):h}:${pad(n.getMinutes())}`;
-  const dateStr=`${DAYS[n.getDay()]} · ${MONTHS[n.getMonth()]} ${n.getDate()}, ${n.getFullYear()}`;
+  const dateStr=isM3() ? `${DAYS[n.getDay()]}, ${MONTHS[n.getMonth()]} ${n.getDate()}` : `${DAYS[n.getDay()]} · ${MONTHS[n.getMonth()]} ${n.getDate()}, ${n.getFullYear()}`;
   // Desktop hero clock
   document.getElementById('clock-hm').textContent=hm;
   document.getElementById('clock-sec').textContent=pad(n.getSeconds());
@@ -4264,6 +4870,8 @@ function _npFromPlayers() {
       artist: a.media_artist || a.media_album_artist || '',
       album: a.media_album_name || '',
       art: a.entity_picture_local || a.entity_picture || '',
+      duration: Number(a.media_duration) || 0,
+      position: Number(a.media_position || 0) + (st.state === 'playing' && a.media_position_updated_at ? (Date.now() - Date.parse(a.media_position_updated_at)) / 1000 : 0),
     };
   }
   return null;
@@ -4292,17 +4900,17 @@ async function loadNowPlaying() {
         const art = encodeURI(String(track.art || '')).replace(/'/g, '%27');
         const html = `
           <div class="np-container fi">
-            <div class="np-record${art ? ' has-art' : ''}" style="--art: url('${art}')"></div>
+            ${isM3() ? `<div class="np-cookie${art ? ' has-art' : ''}" style="--art: url('${art}')"></div>` : `<div class="np-record${art ? ' has-art' : ''}" style="--art: url('${art}')"></div>`}
             <div class="np-info">
               <div class="np-track np-mq"><span class="np-mq-in">${_npEsc(track.title)}</span></div>
               <div class="np-artist np-mq"><span class="np-mq-in">${_npEsc(track.artist)}</span></div>
               <div class="np-album np-mq"><span class="np-mq-in">${_npEsc(track.album)}</span></div>
-              <div class="np-viz">
+              ${isM3() ? m3WaveHTML() : `<div class="np-viz">
                 <div class="np-viz-bar" style="animation-delay:-0.1s"></div>
                 <div class="np-viz-bar" style="animation-delay:-0.4s"></div>
                 <div class="np-viz-bar" style="animation-delay:-0.2s"></div>
                 <div class="np-viz-bar" style="animation-delay:-0.5s"></div>
-              </div>
+              </div>`}
             </div>
           </div>
         `;
@@ -4310,6 +4918,7 @@ async function loadNowPlaying() {
         if (mBody) mBody.innerHTML = html;
         _npMarqueeWatch([body, mBody]);
       }
+      if (isM3()) m3NpProgress(track);
       if (el) el.style.display = '';
     } else {
       if (el) _hideNowPlaying(el, body);
@@ -4861,6 +5470,20 @@ const compass=d=>d==null?'':dirs[Math.round(d/22.5)%16];
 // pokes the rendered slot directly in between full weather re-renders so
 // the reading doesn't sit stale for up to 5 minutes.
 let _lastThermostat = null; // { temp, hvacAction } | null
+// M3 Luxe's current conditions: the icon in a cookie-shaped badge, a big
+// thin temperature, and the condition with today's high and low under it.
+function m3WxNowHTML(c, today) {
+  const hi = Math.round(today?.temperatureHigh ?? c.temperature + 6), lo = Math.round(today?.temperatureLow ?? c.temperature - 8);
+  const precip = Math.round((today?.precipProbability ?? c.precipProbability ?? 0) * 100);
+  return `<div class="m3-wx-now">
+    <div class="m3-wx-badge">${WX_IC[c.icon] || WX_THERM}</div>
+    <div class="m3-wx-temp">${Math.round(c.temperature)}°</div>
+    <div class="m3-wx-side">
+      <div class="m3-wx-cond">${c.summary || ''}</div>
+      <div class="m3-wx-hl"><span>H ${hi}°</span><span>L ${lo}°</span><span class="wx-precip">${WX_DROP}${precip}%</span></div>
+    </div>
+  </div>`;
+}
 function thermostatBlockHTML() {
   if (!_lastThermostat) return '';
   const { temp, hvacAction } = _lastThermostat;
@@ -4868,7 +5491,7 @@ function thermostatBlockHTML() {
   // below), just keyed off hvac_action instead of the temperature value.
   const clr = hvacAction === 'heating' ? '#f87171' : hvacAction === 'cooling' ? '#60a5fa' : 'var(--text-dim)';
   const label = { heating:'Heating', cooling:'Cooling', idle:'Idle', off:'Off', fan:'Fan', drying:'Drying' }[hvacAction] || '';
-  return `<div class="wx-thermo" style="color:${clr}">${WX_THERM}<span class="wx-thermo-temp">${Math.round(temp)}°</span>${label?`<span class="wx-thermo-label">${label}</span>`:''}</div>`;
+  return `<div class="wx-thermo${isM3() ? ` wx-thermo--${hvacAction || 'none'}` : ''}" style="color:${clr}">${WX_THERM}<span class="wx-thermo-temp">${Math.round(temp)}°</span>${label?`<span class="wx-thermo-label">${label}</span>`:''}</div>`;
 }
 // The small screen's bottom bar (P21): the indoor temperature next to the
 // outdoor one, or taking turns with it, per the "Thermostat in the bottom
@@ -4886,6 +5509,11 @@ function renderBarThermostat() {
   status.classList.toggle('thermo-alternate', mode === 'alternate');
   if (mode !== 'off') {
     el.innerHTML = `<span style="color:${_thermoColor(_lastThermostat.hvacAction)};display:flex">${WX_THERM}</span><span>${Math.round(_lastThermostat.temp)}°</span>`;
+  }
+  if (isM3()) {
+    el.dataset.action = _lastThermostat?.hvacAction || '';
+    const label = mode !== 'off' && { heating:'Heating', cooling:'Cooling' }[_lastThermostat.hvacAction];
+    if (label) el.insertAdjacentHTML('beforeend', `<span class="bb-thermo-label">${label}</span>`);
   }
   if (mode === 'alternate' && !_barSwapTimer) {
     document.getElementById('bb-thermo').classList.add('off');
@@ -5115,7 +5743,12 @@ function renderWeather(el,d){
     rotationHTML = fHTML ? `<div class="wx-sec">Week Ahead</div><div class="wx-forecast">${fHTML}</div>` : '';
   }
 
-  el.innerHTML=`<div class="wx-current fi">
+  const currentHTML = isM3() ? `<div class="wx-current fi">${m3WxNowHTML(c, dy[0])}</div>
+    <div class="wx-meta">Wind ${Math.round(c.windSpeed)} ${wxSpeedUnit()} ${compass(c.windBearing)} · Feels ${Math.round(c.apparentTemperature)}° · Humidity ${Math.round((c.humidity||0)*100)}%</div>` : '';
+  el.innerHTML=currentHTML ? `${currentHTML}
+  <div class="wx-thermo-slot">${thermostatBlockHTML()}</div>
+  ${hourHTML?`<div class="wx-sec">Hourly</div><div class="wx-hourly">${graphHTML}${hourHTML}</div>`:''}
+  ${rotationHTML}` : `<div class="wx-current fi">
     <div class="wx-dial-outer">
       <svg class="wx-dial-svg" viewBox="0 0 100 100">
         <circle class="wx-dial-bg" cx="50" cy="50" r="${rad}" stroke-dasharray="${arcLen} ${circ}" />
@@ -5653,7 +6286,7 @@ function renderWeatherTopHourly(d) {
     const lbl = wxHourLabel(hr);
     return `<div class="h-cell"><div class="h-time">${lbl}</div><div class="h-ic">${WX_IC[h.icon] || WX_THERM}</div><div class="h-temp">${Math.round(h.temperature)}°</div><div class="h-prec">${Math.round((h.precipProbability||0)*100)}%</div></div>`;
   }).join('');
-  const topHTML = `
+  let topHTML = `
     <div class="mw-icon">${ic}</div>
     <div class="mw-temp">${temp}<span class="mw-unit">${wxTempUnit()}</span></div>
     <div class="mw-side">
@@ -5663,6 +6296,7 @@ function renderWeatherTopHourly(d) {
     </div>
   `;
 
+  if (isM3()) topHTML = `${m3WxNowHTML(c, dy[0])}<div class="mw-meta">Wind ${Math.round(c.windSpeed)} ${wxSpeedUnit()} ${compass(c.windBearing)} · Feels ${Math.round(c.apparentTemperature)}° · Humidity ${Math.round((c.humidity||0)*100)}%</div>`;
   let topEl = el.querySelector('.mw-top');
   if (!topEl) {
     // First run — build the whole module shell once.
@@ -6369,6 +7003,13 @@ function renderCalendar(el,events){
     let h=start.getHours(),ap=CFG.use24h?'':(h>=12?'p':'a'); if(!CFG.use24h) h=h%12||12;
     const m2=start.getMinutes();
     const time=(ev.isAllDay||carried)?'':(CFG.use24h?`${pad(h)}:${pad(m2)}`:`${h}${m2?':'+pad(m2):''}${ap}`);
+    if(isM3()){
+      const end=endOf(ev), mins=Math.round((end-began)/60000);
+      const dur=ev.isAllDay||carried||!(mins>0)?'':mins<60?`${mins} min`:mins%60?`${Math.floor(mins/60)} hr ${mins%60} min`:`${mins/60} hr`;
+      const day=today?'Today':diff===1?'Tomorrow':diff<7?DAYS[start.getDay()]:`${mm[start.getMonth()]} ${start.getDate()}`;
+      const clock=(ev.isAllDay||carried)?'<span class="a-allday">All day</span>':CFG.use24h?time:`${h}${m2?':'+pad(m2):''}<small>${ap}m</small>`;
+      return `<div class="agenda-row m3 fi"><span class="a-time">${clock}</span><span class="a-main"><span class="a-title${isPriv?' priv':''}">${title}</span><span class="a-sub">${[day,dur].filter(Boolean).join(' · ')}</span></span></div>`;
+    }
     const whenParts=[today?`<span class="tag-now">Today</span>`:dateLbl,time].filter(Boolean).join(' ');
     return `<div class="agenda-row fi"><span class="a-title${isPriv?' priv':''}">${title}</span><span class="a-when">${whenParts}</span></div>`;
   }).join('');
@@ -6408,6 +7049,8 @@ const TICKER_LOGOS = {
 function _setTickerLogo(source) {
   const el = document.getElementById('tick-logo-slot');
   if (!el) return;
+  const chip = isM3() && document.querySelector('#tick-label-slot span');
+  if (chip) chip.textContent = NEWS_SOURCES[source]?.label || 'News';
   if (TICKER_LOGOS[source]) { el.innerHTML = TICKER_LOGOS[source]; return; }
   const label = String(NEWS_SOURCES[source]?.label || 'News').replace(/[<>&"]/g, '');
   el.innerHTML = `<span style="font-family:var(--font-sans);font-weight:700;font-size:calc(var(--ticker-h) * .32);letter-spacing:.12em;text-transform:uppercase;color:var(--text-dim)">${label}</span>`;
@@ -6599,6 +7242,7 @@ function _startOneTicker(trackId, items){
 
   const run = () => {
     window._tickAnims[trackId]?.cancel();
+    if (isM3() && _m3Still()) return; // reduced motion: headlines hold still and fade at the edge
     // The items are repeated three times, so sliding by one set and
     // starting over is seamless.
     const dist = track.scrollWidth / 3;
