@@ -2034,8 +2034,14 @@ body.theme-m3 #mob-app #mob-clock-date {
 }
 
 /* Now Playing: the art in Material's 9-scallop cookie, a wavy progress line. */
-body.theme-m3 #panel-nowplaying .panel-body { padding: 4px clamp(16px,1.7vw,24px) clamp(14px,1.5vw,22px); }
+body.theme-m3 #panel-nowplaying .panel-body { padding: 0 clamp(16px,1.7vw,24px) clamp(4px,.5vw,8px); }
 body.theme-m3 .np-container { gap: clamp(14px,1.4vw,22px); }
+/* On the TV the card is short, so a width-led cookie came out taller than
+   the body and its top was cut off under the label. Let it take the
+   height of the title, artist, album and wave beside it instead. */
+body.theme-m3 #panel-nowplaying .np-container { align-items: stretch; }
+body.theme-m3 #panel-nowplaying .np-cookie { width: auto; height: auto; max-width: clamp(64px, 8vw, 116px); }
+body.theme-m3 #panel-nowplaying .np-wave { margin-top: 6px; }
 body.theme-m3 .np-cookie {
   position: relative; flex-shrink: 0;
   width: clamp(64px, 8vw, 116px); aspect-ratio: 1;
