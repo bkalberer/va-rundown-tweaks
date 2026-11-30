@@ -36,6 +36,11 @@ STATIC_URL: Final = f"/{DOMAIN}/static"
 PHOTO_URL: Final = f"/api/{DOMAIN}/photo"
 PANEL_URL_PATH: Final = "va-rundown-tweaks"
 PANEL_COMPONENT: Final = "va-rundown-tweaks-panel"
+# Realtime voice page around the Pipecat Assist card; only offered when
+# that integration is loaded.
+VOICE_PANEL_URL_PATH: Final = "rundown-voice"
+VOICE_PANEL_COMPONENT: Final = "va-rundown-voice-panel"
+PIPECAT_DOMAIN: Final = "pipecat_assist"
 
 # Lovelace resources this integration manages (served from www/).
 LOVELACE_MODULES: Final = (
