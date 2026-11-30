@@ -34,7 +34,7 @@ tweaks are included and available.
 | **Rundown clock view** | A View Assist view (`rundowntweaksclock`) restyled to match the rest of Rundown: IBM Plex type, animated weather icon, thermostat readout, and night-mode dimming. |
 | **Sidebar menu** | `custom:view-assist-menu-card`: a floating bar built from each View Assist device's `menu_items` (views, entity toggles, `service:` and `press:` items). Can be added to the Rundown clock view only, or to every View Assist view. Fork of [View Assist Side Menu](https://docs.ostat.com/docs/projects/view_assist/) from Chris/ostat, which was also inspired by [The Stock Pot](https://www.youtube.com/watch?v=6p5wvVl957c) |
 | **Weather sky background** | An animated WebGL sky (sun/moon position, moon phase, clouds, rain, snow, fog, lightning) driven by any Home Assistant weather entity. Use it as the clock view background, or as any View Assist device background. |
-| **Voice page** | A *Voice* sidebar page for talking to [Pipecat Assist](https://github.com/kyvaith/pipecat-homeassistant) in realtime, over the Rundown photo slideshow with the Pipecat Assist card restyled to match the Rundown theme. Only added when the `pipecat_assist` integration is loaded. The microphone needs Home Assistant over HTTPS. |
+| **Voice view** | A `rundownvoice` View Assist view for talking to [Pipecat Assist](https://github.com/kyvaith/pipecat-homeassistant) in realtime, over the Rundown photo slideshow with the Pipecat Assist card restyled to match the Rundown theme. Installed with the Rundown views when the `pipecat_assist` integration is loaded; add `view:rundownvoice\|account-voice` to a device's menu items to put it on the button bar. The microphone needs Home Assistant over HTTPS. |
 
 ### Highlights
 
