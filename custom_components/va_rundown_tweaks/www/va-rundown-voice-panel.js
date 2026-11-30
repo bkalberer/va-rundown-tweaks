@@ -1,24 +1,23 @@
 // View Assist Rundown Tweaks — Voice panel.
 //
 // A full-height page for talking to Pipecat Assist in realtime, dressed like
-// Rundown's M3 Luxe theme: the Rundown photo slideshow behind a scrim, and the
-// Pipecat Assist card restyled as a frosted tonal card. The card keeps doing
-// all the audio work; this file only hosts and restyles it.
+// Rundown: the Rundown photo slideshow behind a scrim, and the Pipecat Assist
+// card restyled to match the Rundown theme in use. M3 Luxe gets a frosted
+// tonal card; every other theme gets the original Glass look. The card keeps
+// doing all the audio work; this file only hosts and restyles it.
 //
 // The card rebuilds its shadow root with innerHTML on every state change, so
 // the restyle goes in adoptedStyleSheets, which survive that and come after
 // the card's own <style> in the cascade.
 
 const CARD_TAG = "pipecat-assist-card";
-const CARD_CONFIG = {
-  type: `custom:${CARD_TAG}`,
-  name: "Claude",
-  transport: "auto",
-  accent_color: "#82d5cb", // --m3-primary, so the visualiser glows teal
-};
+// The accent drives the card's visualiser glow: M3 primary teal, or Glass --hi.
+const ACCENTS = { m3: "#82d5cb", glass: "#c8cdd2" };
 const FONTS_ID = "va-rundown-voice-fonts";
-const FONTS_URL =
-  "https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&display=swap";
+const FONTS_URL = {
+  m3: "https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&display=swap",
+  glass: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap",
+};
 const SIGNED_PREFIXES = ["/api/va_rundown_tweaks/photo/", "/immich/"];
 
 const PANEL_CSS = `
@@ -102,15 +101,38 @@ const PANEL_CSS = `
     font-size: 17px; line-height: 1.45;
     color: var(--m3-on-var);
   }
+  /* Glass: Rundown's original theme, IBM Plex and hairline-bordered glass. */
+  :host([theme="glass"]) {
+    --m3-surface: #080909;
+    --m3-on: #e2e4e6;
+    --m3-on-var: #a3aab4;
+    --font-sans: 'IBM Plex Sans', 'Helvetica Neue', sans-serif;
+  }
+  :host([theme="glass"]) .scrim {
+    background: linear-gradient(to bottom, rgba(5,6,8,.75) 0%, rgba(5,6,8,.58) 55%, rgba(5,6,8,.80) 100%);
+  }
+  :host([theme="glass"]) .label {
+    font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+  }
+  :host([theme="glass"]) .clock { font-weight: 300; letter-spacing: -.01em; font-variation-settings: normal; }
+  :host([theme="glass"]) .notice {
+    border-radius: 4px;
+    border: 1px solid rgba(255,255,255,.085);
+    background: rgba(255,255,255,.055);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+  }
   @media (prefers-reduced-motion: reduce) {
     .slide { transition: none; }
     .slide.on { animation: none; }
   }
 `;
 
-// Restyle for the card's shadow root. Selectors follow pipecat-assist-card
-// 0.2.7; if a card update renames them the card just falls back to its own look.
-const CARD_CSS = `
+// Restyles for the card's shadow root, one per theme. Selectors follow
+// pipecat-assist-card 0.2.7; if a card update renames them the card just falls
+// back to its own look.
+const CARD_CSS = {};
+CARD_CSS.m3 = `
   :host { display: block; height: 100%; }
   ha-card {
     height: 100% !important;
@@ -188,18 +210,107 @@ const CARD_CSS = `
   .version { color: rgba(190,201,198,.45) !important; }
 `;
 
+CARD_CSS.glass = `
+  :host { display: block; height: 100%; }
+  ha-card {
+    height: 100% !important;
+    max-height: none !important;
+    border: 1px solid rgba(255,255,255,.085) !important;
+    border-radius: 4px !important;
+    background: rgba(255,255,255,.055) !important;
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    box-shadow: none !important;
+    color: #e2e4e6 !important;
+    font-family: 'IBM Plex Sans', 'Helvetica Neue', sans-serif;
+  }
+  .wrap, .wrap.compact {
+    max-height: none !important;
+    padding: clamp(16px, 2vw, 24px) clamp(18px, 2.4vw, 28px) 0 !important;
+  }
+  .head { padding-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,.055); }
+  h3 {
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    letter-spacing: .14em !important;
+    text-transform: uppercase;
+    color: #a3aab4 !important;
+  }
+  .status-pill {
+    min-height: 22px !important;
+    padding: 2px 8px !important;
+    border: 1px solid rgba(255,255,255,.1) !important;
+    border-radius: 2px !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    color: #8a919b !important;
+    font-family: 'IBM Plex Mono', 'Courier New', monospace;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .status-pill.connecting { color: #c8cdd2 !important; border-color: rgba(255,255,255,.3) !important; }
+  .status-pill.connected { color: #8fcfab !important; border-color: rgba(143,207,171,.4) !important; }
+  .status-pill.error { color: #cf6b64 !important; border-color: rgba(207,107,100,.4) !important; }
+  button, button.main-button {
+    min-height: 44px !important;
+    padding: 0 22px !important;
+    border: 1px solid rgba(255,255,255,.9) !important;
+    border-radius: 2px !important;
+    background: rgba(255,255,255,.9) !important;
+    color: #000 !important;
+    box-shadow: none !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .head:has(.status-pill.connecting) button.main-button,
+  .head:has(.status-pill.connected) button.main-button {
+    background: transparent !important;
+    color: #cf6b64 !important;
+    border-color: rgba(207,107,100,.45) !important;
+  }
+  button:hover { transform: none !important; filter: none !important; box-shadow: none !important; background: #fff !important; }
+  .head:has(.status-pill.connecting) button.main-button:hover,
+  .head:has(.status-pill.connected) button.main-button:hover { background: rgba(207,107,100,.08) !important; }
+  .transcript-layer { top: clamp(78px, 8vw, 92px) !important; left: clamp(18px, 2.4vw, 28px) !important; right: clamp(18px, 2.4vw, 28px) !important; }
+  .transcript-placeholder {
+    color: #a3aab4 !important;
+    font-size: clamp(20px, 2.3vw, 28px) !important;
+    font-weight: 300 !important;
+    text-shadow: 0 1px 3px rgba(0,0,0,.7), 0 0 14px rgba(0,0,0,.35) !important;
+  }
+  .transcript-msg { text-shadow: 0 1px 3px rgba(0,0,0,.7), 0 0 14px rgba(0,0,0,.35) !important; }
+  .transcript-msg.user {
+    color: #a3aab4 !important;
+    font-size: clamp(15px, 1.6vw, 19px) !important;
+    font-weight: 400 !important;
+  }
+  .transcript-msg.assistant {
+    color: #e2e4e6 !important;
+    font-size: clamp(21px, 2.5vw, 30px) !important;
+    line-height: 1.35 !important;
+    font-weight: 300 !important;
+  }
+  .visualizer-shell::before { border-top-color: rgba(255,255,255,.3) !important; }
+  .visualizer-shell::after { opacity: .5; }
+  .version { color: #8a919b !important; font-family: 'IBM Plex Mono', 'Courier New', monospace; }
+`;
+
 const MENU_ICON = '<svg viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>';
 const VOICE_ICON = '<svg viewBox="0 0 24 24"><path d="M9 5a4 4 0 1 1 0 8 4 4 0 0 1 0-8m0 10c2.67 0 8 1.34 8 4v2H1v-2c0-2.66 5.33-4 8-4m7.76-9.64C18.78 7.56 18.78 10.61 16.76 12.64l-1.68-1.69c.84-1.18.84-2.71 0-3.89l1.68-1.7M20.07 2c3.93 4.05 3.9 10.11 0 14l-1.63-1.63c2.77-3.18 2.77-7.72 0-10.74L20.07 2z"/></svg>';
 
-let cardSheet;
-function restyleCard(card) {
+const cardSheets = {};
+function restyleCard(card, skin) {
   if (!card.shadowRoot) return false;
-  if (!cardSheet) {
-    cardSheet = new CSSStyleSheet();
-    cardSheet.replaceSync(CARD_CSS);
+  if (!cardSheets[skin]) {
+    cardSheets[skin] = new CSSStyleSheet();
+    cardSheets[skin].replaceSync(CARD_CSS[skin]);
   }
-  if (!card.shadowRoot.adoptedStyleSheets.includes(cardSheet)) {
-    card.shadowRoot.adoptedStyleSheets = [...card.shadowRoot.adoptedStyleSheets, cardSheet];
+  if (!card.shadowRoot.adoptedStyleSheets.includes(cardSheets[skin])) {
+    card.shadowRoot.adoptedStyleSheets = [...card.shadowRoot.adoptedStyleSheets, cardSheets[skin]];
   }
   return true;
 }
@@ -218,7 +329,7 @@ class VaRundownVoicePanel extends HTMLElement {
     if (this._card) this._card.hass = hass;
     if (first) {
       this._render();
-      this._loadRundown();
+      this._start();
     }
   }
 
@@ -257,7 +368,22 @@ class VaRundownVoicePanel extends HTMLElement {
       this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true })),
     );
     this._startTimers();
-    this._mountCard();
+  }
+
+  // The look follows Rundown's theme setting: M3 Luxe, or Glass for the rest.
+  // ?theme=glass or ?theme=m3 on the panel URL previews the other one.
+  async _start() {
+    let cfg = {};
+    try {
+      cfg = await this._hass.callWS({ type: "va_rundown_tweaks/config" });
+    } catch (err) {
+      console.warn("Voice panel: Rundown config unavailable", err);
+    }
+    const asked = new URLSearchParams(window.location.search).get("theme");
+    const skin = asked === "glass" || asked === "m3" ? asked : cfg.theme === "m3_luxe" ? "m3" : "glass";
+    this.setAttribute("theme", skin);
+    this._mountCard(skin);
+    this._loadRundown(cfg, skin);
   }
 
   _startTimers() {
@@ -273,7 +399,7 @@ class VaRundownVoicePanel extends HTMLElement {
     if (el) el.textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   }
 
-  async _mountCard() {
+  async _mountCard(skin) {
     const frame = this.shadowRoot.querySelector(".frame");
     const defined = await Promise.race([
       customElements.whenDefined(CARD_TAG).then(() => true),
@@ -284,29 +410,23 @@ class VaRundownVoicePanel extends HTMLElement {
       return;
     }
     const card = document.createElement(CARD_TAG);
-    card.setConfig({ ...CARD_CONFIG });
+    card.setConfig({ type: `custom:${CARD_TAG}`, name: "Claude", transport: "auto", accent_color: ACCENTS[skin] });
     card.hass = this._hass;
     frame.replaceChildren(card);
     this._card = card;
     // The card attaches its shadow root in setConfig; wait a frame if not.
-    if (!restyleCard(card)) requestAnimationFrame(() => restyleCard(card));
+    if (!restyleCard(card, skin)) requestAnimationFrame(() => restyleCard(card, skin));
   }
 
   // Photos and fonts come from the Rundown config, so this page shows the
   // same slideshow as the screens.
-  async _loadRundown() {
-    let cfg;
-    try {
-      cfg = await this._hass.callWS({ type: "va_rundown_tweaks/config" });
-    } catch (err) {
-      console.warn("Voice panel: Rundown config unavailable", err);
-      return;
-    }
-    if (cfg.loadFonts && !document.getElementById(FONTS_ID)) {
+  _loadRundown(cfg, skin) {
+    const fontsId = `${FONTS_ID}-${skin}`;
+    if (cfg.loadFonts && !document.getElementById(fontsId)) {
       const link = Object.assign(document.createElement("link"), {
-        id: FONTS_ID,
+        id: fontsId,
         rel: "stylesheet",
-        href: FONTS_URL,
+        href: FONTS_URL[skin],
       });
       document.head.appendChild(link);
     }
