@@ -833,9 +833,7 @@ body.admin .resize-handle { display:block; }
 .cfg-hint { font-size:var(--t-xs); color:var(--text-faint); margin-top:3px; line-height:1.55; }
 .cfg-actions { display:flex; gap:8px; justify-content:space-between; margin-top:18px; padding-top:14px; border-top:1px solid var(--rule); flex-wrap:wrap; }
 .cfg-actions-right { display:flex; gap:8px; }
-.toast { position:fixed; bottom:calc(var(--ticker-h)+10px); left:50%; transform:translateX(-50%); z-index:9999; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18); border-radius:var(--radius-sm); padding:5px 18px; font-family:var(--font-sans); font-size:var(--t-xs); font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:var(--text-dim); backdrop-filter:blur(8px); white-space:nowrap; max-width:90vw; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
-@keyframes fadeUp { from{opacity:0;transform:translateY(4px) translateX(-50%)} to{opacity:1;transform:translateY(0) translateX(-50%)} }
-.toast { animation:fadeUp .25s ease forwards; }
+.toast { position:fixed; bottom:calc(var(--ticker-h)+10px); left:0; right:0; margin:0 auto; width:max-content; z-index:9999; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18); border-radius:var(--radius-sm); padding:5px 18px; font-family:var(--font-sans); font-size:var(--t-xs); font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:var(--text-dim); backdrop-filter:blur(8px); white-space:nowrap; max-width:90vw; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
 /* ── Display pairing (TV / kiosk browsers, see connectDisplay()) ── */
 #pair { position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center; padding:5vh 6vw; background:linear-gradient(160deg,#0a0c10 0%,#080909 60%,#050607 100%); color:var(--text); font-family:var(--font-sans); }
 #pair .pair-wrap { display:flex; align-items:center; gap:6vw; width:100%; max-width:1500px; }
@@ -864,6 +862,24 @@ body.admin .resize-handle { display:block; }
 .fi { animation:fi .3s ease forwards; }
 @keyframes fo { from{opacity:1;transform:translateY(0)} to{opacity:0;transform:translateY(-4px)} }
 .fo { animation:fo .32s ease forwards; }
+/* ── Overlays that come and go (Now Playing, HA Alerts, toasts) ──
+   One shared enter/exit, driven by ovShow()/ovHide(). Transitions rather
+   than keyframes so an exit interrupted by a new show (an announcement
+   arriving while the last one leaves) turns round from where it is.
+   Opacity and transform only: anything else repaints the glass. */
+.ov { transition: opacity .3s ease-out, transform .3s cubic-bezier(.2,.8,.2,1); }
+.ov.ov-from { opacity:0; transform: translateY(10px) scale(.98); }
+.ov.ov-leaving { opacity:0; transform: translateY(-6px) scale(.99); transition-duration:.22s; transition-timing-function:ease-in; }
+/* The panel moves as a whole, so its content no longer needs its own
+   fade, which also re-ran on every track change. */
+#panel-nowplaying .fi, #panel-haalerts .fi { animation:none; }
+body.admin .ov { opacity:1 !important; transform:none !important; }
+body.low-power .ov { transition: opacity .15s linear; }
+body.low-power .ov.ov-from, body.low-power .ov.ov-leaving { transform:none; }
+@media (prefers-reduced-motion: reduce) {
+  .ov { transition: opacity .15s linear; }
+  .ov.ov-from, .ov.ov-leaving { transform:none; }
+}
 
 .panel-del-btn {
   display:none; position:absolute; top:4px; right:4px; z-index:50;
@@ -3914,9 +3930,46 @@ function reloadAllData() {
 function toast(msg) {
   const el = document.createElement('div');
   el.className = 'toast'; el.textContent = msg;
+  el.style.display = 'none';
   document.body.appendChild(el);
-  setTimeout(()=>el.remove(), 2800);
+  ovShow(el);
+  setTimeout(() => ovHide(el, () => el.remove()), 2800);
 }
+
+// ── Overlay enter/exit (see .ov) ──
+// ovShow() on an element that is already up does nothing, so a poll that
+// re-shows it, or new content in it, never replays the entrance. On one
+// that is leaving it turns the exit round. ovHide() waits for the exit to
+// finish (or a fallback timer, so it can never stick) before display:none
+// and then calls done; a show in between cancels both.
+const OV_FALLBACK_MS = 400;
+function ovShow(el) {
+  if (!el) return;
+  el.classList.add('ov');
+  if (el._ovTimer) { clearTimeout(el._ovTimer); el._ovTimer = null; }
+  if (el.classList.contains('ov-leaving')) { el.classList.remove('ov-leaving'); return; }
+  if (el.style.display !== 'none') return;
+  el.classList.add('ov-from');
+  el.style.display = '';
+  void el.offsetWidth; // commit the start state so the transition runs
+  el.classList.remove('ov-from');
+}
+function ovHide(el, done) {
+  if (!el || el.style.display === 'none' || el.classList.contains('ov-leaving')) return;
+  el.classList.add('ov', 'ov-leaving');
+  const finish = () => {
+    el.removeEventListener('transitionend', onEnd);
+    clearTimeout(el._ovTimer); el._ovTimer = null;
+    if (!el.classList.contains('ov-leaving')) return;
+    el.classList.remove('ov-leaving');
+    el.style.display = 'none';
+    done?.();
+  };
+  const onEnd = e => { if (e.target === el && e.propertyName === 'opacity') finish(); };
+  el.addEventListener('transitionend', onEnd);
+  el._ovTimer = setTimeout(finish, OV_FALLBACK_MS);
+}
+const ovLeaving = el => !!el?.classList.contains('ov-leaving');
 
 // ── Layout ────────────────────────────────────────────────────────
 function applyGridCfg() {
@@ -4831,14 +4884,7 @@ _npReducedMotion?.addEventListener?.('change', () =>
 function _hideNowPlaying(el, body) {
   if (!el) return;
   if (document.body.classList.contains('admin')) return;
-  const container = body.querySelector('.np-container');
-  if (container && el.style.display !== 'none') {
-    container.classList.remove('fi');
-    container.classList.add('fo');
-    setTimeout(() => { el.style.display = 'none'; body.innerHTML = ''; }, 340);
-  } else {
-    el.style.display = 'none';
-  }
+  ovHide(el, () => { body.innerHTML = ''; _lastNpTrack = ''; });
 }
 const _npEsc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 // Last.fm, fetched by Home Assistant (va_rundown_tweaks/lastfm) so the key
@@ -4925,7 +4971,7 @@ async function loadNowPlaying() {
         _npMarqueeWatch([body, mBody]);
       }
       if (isM3()) m3NpProgress(track);
-      if (el) el.style.display = '';
+      if (el) ovShow(el);
     } else {
       if (el) _hideNowPlaying(el, body);
       _lastNpTrack = '';
@@ -5033,7 +5079,12 @@ function renderHaAlerts() {
       <div class="ha-alert-progress"><div class="ha-alert-progress-fill"></div></div>
     </div>`;
   }
-  targets.forEach(el => el.innerHTML = html);
+  // The desktop card keeps its last alert while it fades out; ovHide() in
+  // _updateAlertsVisibility() empties it once the panel is gone.
+  targets.forEach(el => {
+    if (!html && ovLeaving(el.closest('.panel'))) return;
+    el.innerHTML = html;
+  });
   _startAlertCams();
 
   // Same "reset width, force reflow, then transition to 0" trick used by
@@ -5062,9 +5113,11 @@ function _updateAlertsVisibility() {
   const shouldShow = !!_haAlertActive && !HIDDEN_WIDGETS.includes('haalerts');
   if (shouldShow) {
     if (npEl) _hideNowPlaying(npEl, document.getElementById('nowplaying-body'));
-    if (alertEl) alertEl.style.display = '';
+    if (alertEl) ovShow(alertEl);
   } else {
-    if (alertEl) alertEl.style.display = 'none';
+    if (alertEl) ovHide(alertEl, () => {
+      if (!_haAlertActive) document.getElementById('haalerts-body').innerHTML = '';
+    });
     // Re-evaluate Now Playing's own visibility right away instead of
     // waiting for its next 15s poll, so it reappears immediately once
     // an alert clears (if something's actually still playing).
