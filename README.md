@@ -6,6 +6,15 @@ ticker, door/broadcast alerts) — together with a matching look for
 [View Assist](https://github.com/dinki/view_assist_integration) displays. Other
 tweaks are included and available.
 
+![Rundown on a TV in the M3 Luxe theme](docs/screenshots/tv-m3-luxe.jpg)
+
+| Classic theme | Small screen (960×480) |
+| --- | --- |
+| ![Rundown on a TV in the classic theme](docs/screenshots/tv-classic.jpg) | ![Now Playing on a small screen, M3 Luxe](docs/screenshots/small-screen-now-playing-m3-luxe.jpg) ![Weather on a small screen, classic theme](docs/screenshots/small-screen-weather-classic.jpg) |
+
+*Screenshots use sample data. Background photo by Andrew Ridley on
+[Unsplash](https://unsplash.com/photos/Kt5hRENuotI).*
+
 ## Disclaimers
 
 - The majority of this code has been LLM authored or LLM augmented, chiefly with Claude Sonnet 4.6 and Opus 5.
@@ -25,6 +34,28 @@ tweaks are included and available.
 | **Rundown clock view** | A View Assist view (`rundowntweaksclock`) restyled to match the rest of Rundown: IBM Plex type, animated weather icon, thermostat readout, and night-mode dimming. |
 | **Sidebar menu** | `custom:view-assist-menu-card`: a floating bar built from each View Assist device's `menu_items` (views, entity toggles, `service:` and `press:` items). Can be added to the Rundown clock view only, or to every View Assist view. Fork of [View Assist Side Menu](https://docs.ostat.com/docs/projects/view_assist/) from Chris/ostat, which was also inspired by [The Stock Pot](https://www.youtube.com/watch?v=6p5wvVl957c) |
 | **Weather sky background** | An animated WebGL sky (sun/moon position, moon phase, clouds, rain, snow, fog, lightning) driven by any Home Assistant weather entity. Use it as the clock view background, or as any View Assist device background. |
+| **Voice page** | A *Voice* sidebar page for talking to [Pipecat Assist](https://github.com/kyvaith/pipecat-homeassistant) in realtime, over the Rundown photo slideshow with the Pipecat Assist card restyled to match the Rundown theme. Only added when the `pipecat_assist` integration is loaded. The microphone needs Home Assistant over HTTPS. |
+
+### Highlights
+
+- **Themes:** Rundown (classic glass), M3 Luxe (Material 3), Royal Caribbean
+  and IntelliStar, under *Display → Theme*. Panel glass opacity is adjustable
+  separately for full screen and small screens.
+- **Background photos** from a folder in your config directory or an
+  [Immich](https://immich.app) album (through Home Assistant's Immich
+  integration), with a slow Ken Burns drift between photos.
+- **Weather** from a Home Assistant weather entity or Pirate Weather, with a
+  rotating extended forecast and a Climate Almanac slide showing NOAA record
+  highs/lows and 1991–2020 normals.
+- **Door alerts** show that door's camera live; tap it for Home Assistant's
+  more-info dialog. Announcements, the doorbell, Now Playing and toasts fade
+  and rise in and out instead of popping.
+- **Now Playing** from Last.fm or Music Assistant; long titles scroll sideways.
+- **Low-power screens** (2 GB RAM or 4 cores and under, e.g. Echo Show 5) get a
+  lighter small-screen mode automatically: the photo is blurred once instead of
+  every frame. Override it on a screen by opening Rundown once with `?lowpower=1` or `?lowpower=0`; the screen remembers it.
+- **TV and kiosk browsers** with no Home Assistant login pair by QR code; see
+  *How it signs in*.
 
 Everything is configured in **Settings → Devices & services → View Assist
 Rundown → Configure**.
@@ -60,18 +91,19 @@ to navigate back out to the main menu and save before closing.
 
 | Section | Options |
 | --- | --- |
-| Display | Text size, text shadow, 24-hour clock, US/metric units, compact-layout height, IBM Plex fonts |
-| Background photos | Folder inside your config directory, optional explicit list (file names or URLs), shuffle, seconds per photo |
-| Weather | Source (Home Assistant weather entity *or* Pirate Weather API), location, forecast rotation slides and timings, broadcast-style layout and city name |
+| Display | Theme, text size, text shadow, panel glass (full screen and small screen), 24-hour clock, US/metric units, compact-layout height, IBM Plex fonts |
+| Background photos | Folder inside your config directory or an Immich album; optional explicit list (file names or URLs), shuffle, seconds per photo |
+| Weather | Source (Home Assistant weather entity *or* Pirate Weather API), location, forecast rotation slides and timings, city name (IntelliStar theme) |
 | News ticker | WTOP (Washington DC), Straight Arrow News or a custom RSS feed; speed, height; optional public CORS-proxy fallback |
 | Calendar | ICS/webcal URL, or a Microsoft Graph `calendarView` URL + token |
 | Tasks | Any Home Assistant to-do lists (defaults to all Todoist lists), or Microsoft To Do; date window; undated tasks |
 | Metro (WMATA) | API key and station codes for Washington DC's metro transit system. Support for other systems coming soon |
 | Scripture | ESV API key (without one, a built-in verse rotation is shown) |
-| Now playing | Last.fm API key and username, future support planned for Music Assistant |
-| Home Assistant alerts | Door sensor + "opened by" entity, broadcast text entity and duration, thermostat |
+| Now playing | Last.fm (API key and username) or Music Assistant players |
+| Home Assistant alerts | Front and back door sensors with "opened by" entities and cameras, doorbell visitor sensor, announcement duration, thermostat |
+| TV & kiosk displays | Sign out paired displays |
 | Content → Full screen | Grid size/gap/padding; for each widget: show, column, row, width, height |
-| Content → Small screen | Hide sections with errors; for each section: show, position in the rotation, seconds on screen (Weather and HA alerts: 0 = automatic) |
+| Content → Small screen | Hide sections with errors; thermostat in the bottom bar; animated weather icons on low-power screens; for each section: show, position in the rotation, seconds on screen (Weather and HA alerts: 0 = automatic) |
 | View Assist & sidebar panel | Configure how Rundown interacts with View Assist, including sidebar panel title/icon, full-screen Rundown view (`rundowntweaks`), Rundown clock view (`rundowntweaksclock`), clock background (device background or animated sky), thermostat on clock, sidebar menu (off / clock view / all views) and side |
 
 **Import / export** is available at any time from the settings menu, not just
@@ -167,12 +199,25 @@ rather than a stored long-lived token.
   source name only. The private ICS link never reaches the browser, and the
   fetcher cannot be used as an open proxy. Public CORS proxies are used only
   if you enable the fallback.
-- Keys for services the browser calls directly (Pirate Weather, WMATA, ESV,
-  Last.fm, Microsoft Graph) are sent to signed-in Home Assistant users.
+- Keys for services the browser calls directly (Pirate Weather, Microsoft
+  Graph) are sent to signed-in Home Assistant users. WMATA, ESV, Last.fm
+  and the Climate Almanac are fetched by Home Assistant, so those keys stay
+  on the server.
+- **TV and kiosk browsers** that open Rundown on their own have no Home
+  Assistant session to borrow. They show a QR code; an admin scans it and
+  approves the request on the `/va-rundown-tweaks-pair` page. The display then
+  gets its own token for a dedicated non-admin "Rundown Display" user, so each
+  display can be signed out on its own (*Configure → TV & kiosk displays*).
+  The display waits with a secret that is never in the QR code, so a photo of
+  the screen can't be used to collect the token.
 
 ## Development
 
 `rundown_config.py` (options ↔ page config, legacy import) has no Home
-Assistant imports and can be tested on its own. Bump `FRONTEND_VERSION` in
-`const.py` whenever anything under `www/` changes, so browsers pick up the new
-files.
+Assistant imports and can be tested on its own. Run the tests with
+`python3 -m pytest`.
+
+`FRONTEND_VERSION` is computed from a hash of `www/`, so browsers pick up new
+files after a Home Assistant restart without manual version bumps.
+`deploy.sh` runs the tests and then copies the integration into a Home
+Assistant config folder mounted at `../hamount`.
