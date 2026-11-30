@@ -1,6 +1,7 @@
-// View Assist Rundown Tweaks — Voice panel.
+// View Assist Rundown Tweaks — Voice card, shown as the "rundownvoice" View
+// Assist view (reached from the Rundown button bar).
 //
-// A full-height page for talking to Pipecat Assist in realtime, dressed like
+// A full-screen page for talking to Pipecat Assist in realtime, dressed like
 // Rundown: the Rundown photo slideshow behind a scrim, and the Pipecat Assist
 // card restyled to match the Rundown theme in use. M3 Luxe gets a frosted
 // tonal card; every other theme gets the original Glass look. The card keeps
@@ -57,24 +58,15 @@ const PANEL_CSS = `
     box-sizing: border-box;
     padding: 0 clamp(16px, 3vw, 40px) clamp(16px, 3vw, 40px);
   }
+  /* Room for the Rundown button bar, which floats over the view. */
+  :host([sidebar="right"]) .shell { padding-right: var(--sidebar-pad); }
+  :host([sidebar="left"]) .shell { padding-left: var(--sidebar-pad); }
   header {
     display: flex;
     align-items: center;
     gap: 12px;
     min-height: 64px;
   }
-  .menu {
-    display: none;
-    width: 48px; height: 48px;
-    margin-left: -8px;
-    border: 0; border-radius: 50%;
-    background: transparent;
-    color: var(--m3-on);
-    cursor: pointer;
-  }
-  .menu:hover { background: rgba(221,228,226,.08); }
-  .menu svg { width: 24px; height: 24px; fill: currentColor; }
-  :host([narrow]) .menu { display: inline-grid; place-items: center; }
   .label {
     display: inline-flex; align-items: center; gap: 8px;
     font-size: 15px; font-weight: 500; letter-spacing: .01em;
@@ -299,7 +291,6 @@ CARD_CSS.glass = `
   .version { color: #8a919b !important; font-family: 'IBM Plex Mono', 'Courier New', monospace; }
 `;
 
-const MENU_ICON = '<svg viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>';
 const VOICE_ICON = '<svg viewBox="0 0 24 24"><path d="M9 5a4 4 0 1 1 0 8 4 4 0 0 1 0-8m0 10c2.67 0 8 1.34 8 4v2H1v-2c0-2.66 5.33-4 8-4m7.76-9.64C18.78 7.56 18.78 10.61 16.76 12.64l-1.68-1.69c.84-1.18.84-2.71 0-3.89l1.68-1.7M20.07 2c3.93 4.05 3.9 10.11 0 14l-1.63-1.63c2.77-3.18 2.77-7.72 0-10.74L20.07 2z"/></svg>';
 
 const cardSheets = {};
@@ -315,7 +306,7 @@ function restyleCard(card, skin) {
   return true;
 }
 
-class VaRundownVoicePanel extends HTMLElement {
+class VaRundownVoiceCard extends HTMLElement {
   constructor() {
     super();
     this._photos = [];
@@ -323,21 +314,26 @@ class VaRundownVoicePanel extends HTMLElement {
     this._interval = 22;
   }
 
+  // sidebar_position / sidebar_pad are filled in by the integration when the
+  // Rundown button bar is on, so the card draws the bar and leaves room for it.
+  setConfig(config) {
+    this._config = config || {};
+  }
+
+  getCardSize() {
+    return 12;
+  }
+
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
     if (this._card) this._card.hass = hass;
+    if (this._menu) this._menu.hass = hass;
     if (first) {
       this._render();
       this._start();
     }
   }
-
-  set narrow(narrow) {
-    this.toggleAttribute("narrow", !!narrow);
-  }
-
-  set panel(_panel) {}
 
   connectedCallback() {
     if (this._hass && !this._clockTimer) this._startTimers();
@@ -358,26 +354,33 @@ class VaRundownVoicePanel extends HTMLElement {
       <div class="scrim" aria-hidden="true"></div>
       <div class="shell">
         <header>
-          <button class="menu" aria-label="Menu">${MENU_ICON}</button>
           <span class="label">${VOICE_ICON}Voice</span>
           <span class="clock"></span>
         </header>
         <main><div class="frame"></div></main>
       </div>`;
-    this.shadowRoot.querySelector(".menu").addEventListener("click", () =>
-      this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true })),
-    );
+    const side = this._config && this._config.sidebar_position;
+    if (side) {
+      this.setAttribute("sidebar", side === "left" ? "left" : "right");
+      this.style.setProperty("--sidebar-pad", this._config.sidebar_pad || "clamp(70px, 9vw, 110px)");
+      if (customElements.get("view-assist-menu-card")) {
+        this._menu = document.createElement("view-assist-menu-card");
+        this._menu.setConfig({ position: side, reverse: true });
+        this._menu.hass = this._hass;
+        this.shadowRoot.appendChild(this._menu);
+      }
+    }
     this._startTimers();
   }
 
   // The look follows Rundown's theme setting: M3 Luxe, or Glass for the rest.
-  // ?theme=glass or ?theme=m3 on the panel URL previews the other one.
+  // ?theme=glass or ?theme=m3 on the view URL previews the other one.
   async _start() {
     let cfg = {};
     try {
       cfg = await this._hass.callWS({ type: "va_rundown_tweaks/config" });
     } catch (err) {
-      console.warn("Voice panel: Rundown config unavailable", err);
+      console.warn("Voice card: Rundown config unavailable", err);
     }
     const asked = new URLSearchParams(window.location.search).get("theme");
     const skin = asked === "glass" || asked === "m3" ? asked : cfg.theme === "m3_luxe" ? "m3" : "glass";
@@ -460,7 +463,7 @@ class VaRundownVoicePanel extends HTMLElement {
     try {
       url = await this._photoUrl(raw);
     } catch (err) {
-      console.warn("Voice panel: could not sign photo", err);
+      console.warn("Voice card: could not sign photo", err);
       return;
     }
     const img = new Image();
@@ -479,6 +482,6 @@ class VaRundownVoicePanel extends HTMLElement {
   }
 }
 
-if (!customElements.get("va-rundown-voice-panel")) {
-  customElements.define("va-rundown-voice-panel", VaRundownVoicePanel);
+if (!customElements.get("va-rundown-voice-card")) {
+  customElements.define("va-rundown-voice-card", VaRundownVoiceCard);
 }

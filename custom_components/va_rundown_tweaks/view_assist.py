@@ -33,19 +33,25 @@ from .const import (
     CONF_SIDEBAR_POSITION,
     CONF_THERMOSTAT_ENTITY,
     FRONTEND_VERSION,
+    PIPECAT_DOMAIN,
     STATIC_URL,
     VA_APP_VIEW,
     VA_CLOCK_VIEW,
     VA_DASHBOARD_KEY,
     VA_DOMAIN,
     VA_NAVBAR_TEMPLATE,
+    VA_VOICE_VIEW,
 )
 from .rundown_config import merged_options
 
 _LOGGER = logging.getLogger(__name__)
 
 TEMPLATE_DIR = Path(__file__).parent / "view_templates"
-VIEW_TITLES = {VA_CLOCK_VIEW: "Rundown Tweaks Clock", VA_APP_VIEW: "Rundown Tweaks"}
+VIEW_TITLES = {
+    VA_CLOCK_VIEW: "Rundown Tweaks Clock",
+    VA_APP_VIEW: "Rundown Tweaks",
+    VA_VOICE_VIEW: "Rundown Voice",
+}
 MENU_CARD = "custom:view-assist-menu-card"
 SIDEBAR_PAD = "clamp(70px, 9vw, 110px)"
 
@@ -117,6 +123,23 @@ def build_app_view(template: dict[str, Any]) -> dict[str, Any]:
     """Stamp the version onto the rundown app view."""
     view = copy.deepcopy(template)
     view.setdefault("variables", {})[f"{VA_APP_VIEW}version"] = FRONTEND_VERSION
+    return view
+
+
+def build_voice_view(template: dict[str, Any], options: Mapping[str, Any], *, sidebar_elsewhere: bool) -> dict[str, Any]:
+    """Stamp the version, and draw the Rundown button bar when it is on.
+
+    The voice card is a plain card, not a button-card on body_template, so
+    the all-views bar does not reach it; the card draws the bar itself.
+    """
+    o = merged_options(options)
+    view = copy.deepcopy(template)
+    view.setdefault("variables", {})[f"{VA_VOICE_VIEW}version"] = FRONTEND_VERSION
+    view.pop("sidebar_position", None)
+    view.pop("sidebar_pad", None)
+    if o[CONF_SIDEBAR_MODE] != "off" and not sidebar_elsewhere:
+        view["sidebar_position"] = o[CONF_SIDEBAR_POSITION]
+        view["sidebar_pad"] = SIDEBAR_PAD
     return view
 
 
@@ -253,6 +276,17 @@ async def async_sync_view_assist(hass: HomeAssistant, options: Mapping[str, Any]
         await _async_install_view(hass, VA_APP_VIEW, build_app_view(template), force)
     else:
         await _async_remove_view(hass, VA_APP_VIEW)
+
+    # Installed alongside the other views when Pipecat Assist is there to
+    # talk to. Add "view:rundownvoice|account-voice" to a device's menu items
+    # to put it on the button bar.
+    wants_voice = (o[CONF_INSTALL_CLOCK_VIEW] or o[CONF_INSTALL_APP_VIEW]) and PIPECAT_DOMAIN in hass.config.components
+    if wants_voice:
+        template = await hass.async_add_executor_job(load_yaml_dict, TEMPLATE_DIR / f"{VA_VOICE_VIEW}.yaml")
+        view = build_voice_view(template, o, sidebar_elsewhere=sidebar_elsewhere)
+        await _async_install_view(hass, VA_VOICE_VIEW, view, force)
+    else:
+        await _async_remove_view(hass, VA_VOICE_VIEW)
 
 
 async def async_remove_view_assist(hass: HomeAssistant) -> None:

@@ -1,0 +1,8 @@
+# View Assist "rundownvoice" view — talk to Pipecat Assist in realtime, in the
+# Rundown look. Installed by the View Assist Rundown Tweaks integration when
+# Pipecat Assist is loaded; copy to user_rundownvoice.yaml in the same folder
+# to customise. Put it on a device's button bar with the menu item
+# "view:rundownvoice|account-voice".
+type: custom:va-rundown-voice-card
+variables:
+  rundownvoiceversion: 0.0.0

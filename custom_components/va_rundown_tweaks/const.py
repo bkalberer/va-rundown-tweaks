@@ -36,10 +36,8 @@ STATIC_URL: Final = f"/{DOMAIN}/static"
 PHOTO_URL: Final = f"/api/{DOMAIN}/photo"
 PANEL_URL_PATH: Final = "va-rundown-tweaks"
 PANEL_COMPONENT: Final = "va-rundown-tweaks-panel"
-# Realtime voice page around the Pipecat Assist card; only offered when
+# The Voice view hosts the Pipecat Assist card, so it is only installed when
 # that integration is loaded.
-VOICE_PANEL_URL_PATH: Final = "rundown-voice"
-VOICE_PANEL_COMPONENT: Final = "va-rundown-voice-panel"
 PIPECAT_DOMAIN: Final = "pipecat_assist"
 
 # Lovelace resources this integration manages (served from www/).
@@ -48,12 +46,14 @@ LOVELACE_MODULES: Final = (
     "rundown-alerts-toast.js",
     "view-assist-menu-card.js",
     "va-rundown-tweaks-card.js",
+    "va-rundown-voice-card.js",
 )
 
 # View Assist view names installed by this integration. View Assist reads a
 # view's version from variables.<name>version, so names stay alphanumeric.
 VA_CLOCK_VIEW: Final = "rundowntweaksclock"
 VA_APP_VIEW: Final = "rundowntweaks"
+VA_VOICE_VIEW: Final = "rundownvoice"
 VA_DASHBOARD_KEY: Final = "view-assist"
 VA_NAVBAR_TEMPLATE: Final = "rundown_tweaks_navbar_overlay"
 

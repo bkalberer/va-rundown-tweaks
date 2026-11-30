@@ -19,10 +19,7 @@ from .const import (
     LOVELACE_MODULES,
     PANEL_COMPONENT,
     PANEL_URL_PATH,
-    PIPECAT_DOMAIN,
     STATIC_URL,
-    VOICE_PANEL_COMPONENT,
-    VOICE_PANEL_URL_PATH,
 )
 from .rundown_config import merged_options
 
@@ -107,7 +104,6 @@ async def async_sync_panel(hass: HomeAssistant, options: Mapping[str, Any]) -> N
     """Register (or re-register with new title/icon) or remove the panel."""
     opts = merged_options(options)
     async_remove_panel(hass)
-    await _async_register_voice_panel(hass)
     if not opts[CONF_REGISTER_PANEL]:
         return
     await panel_custom.async_register_panel(
@@ -122,22 +118,6 @@ async def async_sync_panel(hass: HomeAssistant, options: Mapping[str, Any]) -> N
     )
 
 
-async def _async_register_voice_panel(hass: HomeAssistant) -> None:
-    """Add the Voice page when Pipecat Assist is there to talk to."""
-    if PIPECAT_DOMAIN not in hass.config.components:
-        return
-    await panel_custom.async_register_panel(
-        hass,
-        frontend_url_path=VOICE_PANEL_URL_PATH,
-        webcomponent_name=VOICE_PANEL_COMPONENT,
-        module_url=f"{STATIC_URL}/va-rundown-voice-panel.js?v={FRONTEND_VERSION}",
-        sidebar_title="Voice",
-        sidebar_icon="mdi:account-voice",
-        require_admin=False,
-    )
-
-
 def async_remove_panel(hass: HomeAssistant) -> None:
-    """Remove the sidebar panels if registered."""
+    """Remove the sidebar panel if registered."""
     frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
-    frontend.async_remove_panel(hass, VOICE_PANEL_URL_PATH, warn_if_unknown=False)
